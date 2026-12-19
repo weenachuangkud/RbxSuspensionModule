@@ -67,6 +67,11 @@ export type WheelData = {
 	Chassis: BasePart,
 	Attachment: Attachment,
 	VectorForce: VectorForce,
+	ForceAttachment: Attachment,
+	CreatedForceAttachment: Attachment?,
+	OriginalForceAttachment: Attachment?,
+	OriginalRelativeTo: Enum.ActuatorRelativeTo,
+	OriginalApplyAtCenterOfMass: boolean,
 	RaycastParams: RaycastParams,
 	Direction: Vector3,
 
