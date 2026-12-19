@@ -152,15 +152,15 @@ If custom RaycastParams are supplied, configure them to exclude the vehicle. The
 
 ## Suspension debug visualization
 
-Debug visualization is optional and independent of wheel physics. It displays the combined ground-check path as two separate segments:
+Debug visualization is optional and independent of wheel physics. It shows the wheel's current position as two segments:
 
-- **Blue:** the suspension MaxLength distance, starting at the ray origin.
-- **Green:** the WheelRadius extension, starting at the end of MaxLength and extending the cast by WheelRadius.
-- **Orange marker:** the ray origin.
-- **Blue marker:** the boundary between the suspension and WheelRadius segments.
-- **Green marker:** the actual Raycast hit position.
+- **Blue:** suspension length, from the ray origin to the current wheel center (`Length`).
+- **Green:** wheel radius, from the wheel center to the wheel bottom (`WheelRadius`).
+- **Orange marker:** suspension/raycast origin.
+- **Blue marker:** current wheel center.
+- **Green marker:** actual Raycast hit position.
 
-The two segments represent one Raycast, not two separate casts. Their combined length is MaxLength + WheelRadius. FreeLength is the spring's rest length, while Length is the current measured suspension length; neither defines the end of the ground-check ray.
+The debug segments visualize the current physical wheel position. They do not represent the maximum ground-detection range, which remains a separate Raycast of `MaxLength + WheelRadius`. `Length` is measured from the origin to the wheel center after subtracting `WheelRadius` from the hit distance.
 
 ~~~lua
 -- Enable debug visualization for every wheel.
