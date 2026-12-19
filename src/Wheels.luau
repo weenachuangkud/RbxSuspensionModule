@@ -205,47 +205,16 @@ function Wheels.SetDebugEnabled(Data: WheelData, Enabled: boolean)
 	Ray.Size = Vector3.new(0.04, 1, 0.04)
 	Ray.Parent = Folder
 
-	local Hit: Part = Instance.new("Part")
-	Hit.Name = "GroundHit"
-	Hit.Shape = Enum.PartType.Ball
-	Hit.Anchored = true
-	Hit.CanCollide = false
-	Hit.CanTouch = false
-	Hit.CanQuery = false
-	Hit.CastShadow = false
-	Hit.Material = Enum.Material.Neon
-	Hit.Size = Vector3.new(0.2, 0.2, 0.2)
-	Hit.Parent = Folder
-
-	local Billboard: BillboardGui = Instance.new("BillboardGui")
-	Billboard.Name = "SuspensionInfo"
-	Billboard.Size = UDim2.fromOffset(150, 52)
-	Billboard.StudsOffset = Vector3.new(0, 0.45, 0)
-	Billboard.AlwaysOnTop = true
-	Billboard.Adornee = Hit
-	Billboard.Parent = Folder
-
-	local Label: TextLabel = Instance.new("TextLabel")
-	Label.BackgroundTransparency = 1
-	Label.Size = UDim2.fromScale(1, 1)
-	Label.Font = Enum.Font.Code
-	Label.TextSize = 12
-	Label.TextColor3 = Color3.new(1, 1, 1)
-	Label.TextStrokeTransparency = 0.35
-	Label.TextWrapped = true
-	Label.Parent = Billboard
 
 	Data.DebugFolder = Folder
 	Data.DebugRay = Ray
-	Data.DebugHit = Hit
-	Data.DebugLabel = Billboard
+	Data.DebugHit = nil
+	Data.DebugLabel = nil
 end
 
 function Wheels.UpdateDebug(Data: WheelData)
 	local Ray: Part? = Data.DebugRay
-	local Hit: Part? = Data.DebugHit
-	local Label: TextLabel? = Data.DebugLabel and Data.DebugLabel:FindFirstChildOfClass("TextLabel")
-	if not Ray or not Hit or not Label then
+	if not Ray then
 		return
 	end
 
@@ -256,22 +225,6 @@ function Wheels.UpdateDebug(Data: WheelData)
 		* CFrame.Angles(math.pi / 2, 0, 0)
 	Ray.Color = Data.GroundResult and Color3.fromRGB(50, 220, 100)
 		or Color3.fromRGB(235, 65, 65)
-
-	if Data.GroundResult then
-		Hit.Transparency = 0
-		Hit.Position = Data.GroundResult.Position
-		Hit.Color = Color3.fromRGB(255, 205, 55)
-	else
-		Hit.Transparency = 1
-	end
-
-	Label.Text = string.format("%s | %s\nLength: %.2f  Compression: %.2f\nForce: %.0f",
-		tostring(Data.Key or "Wheel"),
-		Data.IsGrounded and "Grounded" or "Airborne",
-		Data.Length,
-		Data.Compression,
-		Data.Force.Magnitude
-	)
 end
 
 function Wheels.Update(Data: WheelData, DeltaTime: number)
