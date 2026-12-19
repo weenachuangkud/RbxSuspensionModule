@@ -63,11 +63,13 @@ export type WheelReadData = {
 
 export type DebugData = {
 	Folder: Folder,
-	Ray: CylinderHandleAdornment,
+	WheelRadiusRay: CylinderHandleAdornment,
+	SuspensionRay: CylinderHandleAdornment,
 	OriginAdornment: SphereHandleAdornment,
+	RadiusEndAdornment: SphereHandleAdornment,
 	HitAdornment: SphereHandleAdornment,
 	Origin: Vector3,
-	End: Vector3,
+	Direction: Vector3,
 }
 
 export type WheelData = {
