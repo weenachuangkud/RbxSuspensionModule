@@ -56,6 +56,12 @@ function Wheels.Create(Chassis: BasePart, Config: WheelConfig, Key: string | num
 		Force = Vector3.zero,
 		GroundResult = nil,
 		Animator = nil,
+		DebugFolder = nil,
+		DebugRay = nil,
+		DebugHit = nil,
+		DebugLabel = nil,
+		DebugOrigin = Vector3.zero,
+		DebugEnd = Vector3.zero,
 		Destroyed = false,
 	}
 
@@ -114,14 +120,17 @@ local function Step(Data: WheelData)
 
 	local Chassis: BasePart = Data.Chassis
 	local Direction: Vector3 = Chassis.CFrame:VectorToWorldSpace(Data.Direction).Unit
-	local Origin: Vector3 = Attachment.WorldPosition
+	local Origin: Vector3 = Data.ForceAttachment.WorldPosition - Direction * Data.GroundCheckHeight
+	local CastDirection: Vector3 = Direction * (Data.FreeLength + Data.GroundCheckHeight)
 	local Result: RaycastResult? = workspace:Raycast(
 		Origin,
-		Direction * (Data.FreeLength + Data.GroundCheckHeight),
+		CastDirection,
 		Data.RaycastParams
 	)
 
 	Data.GroundResult = Result
+	Data.DebugOrigin = Origin
+	Data.DebugEnd = Origin + CastDirection
 
 	if not Result then
 		Data.IsGrounded = false
@@ -129,6 +138,7 @@ local function Step(Data: WheelData)
 		Data.Length = Data.FreeLength
 		Data.Force = Vector3.zero
 		VectorForce.Force = Vector3.zero
+		Wheels.UpdateDebug(Data)
 		return
 	end
 
@@ -157,6 +167,107 @@ local function Step(Data: WheelData)
 	Data.Length = EffectiveLength
 	Data.Force = Force
 	VectorForce.Force = Force
+	Wheels.UpdateDebug(Data)
+end
+
+function Wheels.SetDebugEnabled(Data: WheelData, Enabled: boolean)
+	if not Enabled then
+		if Data.DebugFolder then
+			Data.DebugFolder:Destroy()
+			Data.DebugFolder = nil
+			Data.DebugRay = nil
+			Data.DebugHit = nil
+			Data.DebugLabel = nil
+		end
+		return
+	end
+
+	if Data.DebugFolder then
+		return
+	end
+
+	local Folder: Folder = Instance.new("Folder")
+	Folder.Name = "SuspensionDebug_" .. tostring(Data.Key or "Wheel")
+	Folder.Parent = workspace
+
+	local Ray: Part = Instance.new("Part")
+	Ray.Name = "GroundCheckRay"
+	Ray.Anchored = true
+	Ray.CanCollide = false
+	Ray.CanTouch = false
+	Ray.CanQuery = false
+	Ray.CastShadow = false
+	Ray.Material = Enum.Material.Neon
+	Ray.Size = Vector3.new(0.04, 1, 0.04)
+	Ray.Parent = Folder
+
+	local Hit: Part = Instance.new("Part")
+	Hit.Name = "GroundHit"
+	Hit.Shape = Enum.PartType.Ball
+	Hit.Anchored = true
+	Hit.CanCollide = false
+	Hit.CanTouch = false
+	Hit.CanQuery = false
+	Hit.CastShadow = false
+	Hit.Material = Enum.Material.Neon
+	Hit.Size = Vector3.new(0.2, 0.2, 0.2)
+	Hit.Parent = Folder
+
+	local Billboard: BillboardGui = Instance.new("BillboardGui")
+	Billboard.Name = "SuspensionInfo"
+	Billboard.Size = UDim2.fromOffset(150, 52)
+	Billboard.StudsOffset = Vector3.new(0, 0.45, 0)
+	Billboard.AlwaysOnTop = true
+	Billboard.Adornee = Hit
+	Billboard.Parent = Folder
+
+	local Label: TextLabel = Instance.new("TextLabel")
+	Label.BackgroundTransparency = 1
+	Label.Size = UDim2.fromScale(1, 1)
+	Label.Font = Enum.Font.Code
+	Label.TextSize = 12
+	Label.TextColor3 = Color3.new(1, 1, 1)
+	Label.TextStrokeTransparency = 0.35
+	Label.TextWrapped = true
+	Label.Parent = Billboard
+
+	Data.DebugFolder = Folder
+	Data.DebugRay = Ray
+	Data.DebugHit = Hit
+	Data.DebugLabel = Billboard
+end
+
+function Wheels.UpdateDebug(Data: WheelData)
+	local Ray: Part? = Data.DebugRay
+	local Hit: Part? = Data.DebugHit
+	local Label: TextLabel? = Data.DebugLabel and Data.DebugLabel:FindFirstChildOfClass("TextLabel")
+	if not Ray or not Hit or not Label then
+		return
+	end
+
+	local Difference: Vector3 = Data.DebugEnd - Data.DebugOrigin
+	local Distance: number = Difference.Magnitude
+	Ray.Size = Vector3.new(0.04, Distance, 0.04)
+	Ray.CFrame = CFrame.lookAt(Data.DebugOrigin + Difference * 0.5, Data.DebugEnd)
+		* CFrame.Angles(math.pi / 2, 0, 0)
+	Ray.Color = Data.GroundResult and Color3.fromRGB(50, 220, 100)
+		or Color3.fromRGB(235, 65, 65)
+
+	if Data.GroundResult then
+		Hit.Transparency = 0
+		Hit.Position = Data.GroundResult.Position
+		Hit.Color = Color3.fromRGB(255, 205, 55)
+	else
+		Hit.Transparency = 1
+	end
+
+	Label.Text = string.format("%s | %s\nLength: %.2f  Compression: %.2f\nForce: %.0f",
+		tostring(Data.Key or "Wheel"),
+		Data.IsGrounded and "Grounded" or "Airborne",
+		Data.Length,
+		Data.Compression,
+		Data.Force.Magnitude
+	)
 end
 
 function Wheels.Update(Data: WheelData, DeltaTime: number)
@@ -243,6 +354,8 @@ function Wheels.Destroy(Data: WheelData)
 	if Data.Destroyed then
 		return
 	end
+
+	Wheels.SetDebugEnabled(Data, false)
 
 	if Data.VectorForce.Parent then
 		Data.VectorForce.Force = Vector3.zero
