@@ -172,6 +172,32 @@ local function Step(Data: WheelData)
 	Wheels.UpdateDebug(Data)
 end
 
+local function CreateDebugSphere(Name: string, Parent: Instance, Color: Color3): SphereHandleAdornment
+	local Adornment = Instance.new("SphereHandleAdornment")
+	Adornment.Name = Name
+	Adornment.Adornee = workspace.Terrain
+	Adornment.Radius = 0.15
+	Adornment.Color3 = Color
+	Adornment.Transparency = 0
+	Adornment.ZIndex = 1
+	Adornment.AlwaysOnTop = true
+	Adornment.Parent = Parent
+	return Adornment
+end
+
+local function CreateDebugRay(Name: string, Parent: Instance): CylinderHandleAdornment
+	local Adornment = Instance.new("CylinderHandleAdornment")
+	Adornment.Name = Name
+	Adornment.Adornee = workspace.Terrain
+	Adornment.Radius = 0.04
+	Adornment.Color3 = Color3.fromRGB(235, 65, 65)
+	Adornment.Transparency = 0
+	Adornment.ZIndex = 1
+	Adornment.AlwaysOnTop = true
+	Adornment.Parent = Parent
+	return Adornment
+end
+
 function Wheels.SetDebugEnabled(Data: WheelData, Enabled: boolean)
 	Data.DebugEnabled = Enabled
 
@@ -192,39 +218,51 @@ function Wheels.SetDebugEnabled(Data: WheelData, Enabled: boolean)
 
 	local Folder: Folder = Instance.new("Folder")
 	Folder.Name = "SuspensionDebug_" .. tostring(Data.Key or "Wheel")
-	Folder.Parent = workspace
-
-	local Ray: Part = Instance.new("Part")
-	Ray.Name = "GroundCheckRay"
-	Ray.Anchored = true
-	Ray.CanCollide = false
-	Ray.CanTouch = false
-	Ray.CanQuery = false
-	Ray.CastShadow = false
-	Ray.Material = Enum.Material.Neon
-	Ray.Size = Vector3.new(0.04, 1, 0.04)
-	Ray.Parent = Folder
-
+	Folder.Parent = workspace.Terrain
 
 	Data.DebugFolder = Folder
-	Data.DebugRay = Ray
-	Data.DebugHit = nil
-	Data.DebugLabel = nil
+	Data.DebugRay = CreateDebugRay("GroundCheckRay", Folder)
+	Data.DebugOriginAdornment = CreateDebugSphere(
+		"GroundCheckOrigin",
+		Folder,
+		Color3.fromRGB(255, 170, 0)
+	)
+	Data.DebugHit = CreateDebugSphere(
+		"GroundCheckHit",
+		Folder,
+		Color3.fromRGB(50, 220, 100)
+	)
+	Data.DebugHit.Transparency = 1
+
+	Wheels.UpdateDebug(Data)
 end
 
 function Wheels.UpdateDebug(Data: WheelData)
-	local Ray: Part? = Data.DebugRay
+	local Ray: CylinderHandleAdornment? = Data.DebugRay
 	if not Ray then
 		return
 	end
 
 	local Difference: Vector3 = Data.DebugEnd - Data.DebugOrigin
 	local Distance: number = Difference.Magnitude
-	Ray.Size = Vector3.new(0.04, Distance, 0.04)
-	Ray.CFrame = CFrame.lookAt(Data.DebugOrigin + Difference * 0.5, Data.DebugEnd)
-		* CFrame.Angles(math.pi / 2, 0, 0)
-	Ray.Color = Data.GroundResult and Color3.fromRGB(50, 220, 100)
-		or Color3.fromRGB(235, 65, 65)
+	local EndPosition: Vector3 = Data.DebugEnd
+	local Midpoint: Vector3 = Data.DebugOrigin + Difference * 0.5
+
+	Ray.Height = math.max(Distance, 0.01)
+	Ray.CFrame = CFrame.lookAt(Midpoint, EndPosition) * CFrame.Angles(math.pi / 2, 0, 0)
+	Ray.Color3 = if Data.GroundResult then Color3.fromRGB(50, 220, 100)
+		else Color3.fromRGB(235, 65, 65)
+
+	local OriginAdornment: SphereHandleAdornment? = Data.DebugOriginAdornment
+	if OriginAdornment then
+		OriginAdornment.CFrame = CFrame.new(Data.DebugOrigin)
+	end
+
+	local HitAdornment: SphereHandleAdornment? = Data.DebugHit
+	if HitAdornment then
+		HitAdornment.CFrame = CFrame.new(EndPosition)
+		HitAdornment.Transparency = if Data.GroundResult then 0 else 1
+	end
 end
 
 function Wheels.Update(Data: WheelData, DeltaTime: number)
