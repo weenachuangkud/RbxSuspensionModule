@@ -227,6 +227,10 @@ function Wheel.Step(Data, Index)
 	VectorForce.Force = Force
 end
 
+function Wheel.ResetAnimator(Data, Index)
+	WheelAnimator.Reset(Data, Index)
+end
+
 function Wheel.Read(Data, Selector)
 	local Index = Utils.ResolveIndex(Data, Selector)
 	if not Index then
