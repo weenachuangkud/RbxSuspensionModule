@@ -98,7 +98,7 @@ function Wheels.Create(Chassis: BasePart, Config: WheelConfig, Key: string | num
 		FrictionVectorForce.Name = "SideGripForce"
 		FrictionVectorForce.Attachment0 = FrictionAttachment
 		FrictionVectorForce.RelativeTo = Enum.ActuatorRelativeTo.World
-		FrictionVectorForce.ApplyAtCenterOfMass = false
+		FrictionVectorForce.ApplyAtCenterOfMass = true
 		FrictionVectorForce.Parent = Chassis
 
 		Data.FrictionAttachment = FrictionAttachment
@@ -166,7 +166,10 @@ local function ApplySideGrip(Data: WheelData, Result: RaycastResult)
 	end
 	SideDirection = SideDirection.Unit
 
-	local ContactVelocity = Data.Chassis:GetVelocityAtPosition(Result.Position)
+	local Chassis = Data.Chassis
+	local ContactOffset = Result.Position - Chassis.AssemblyCenterOfMass
+	local ContactVelocity = Chassis.AssemblyLinearVelocity
+		+ Chassis.AssemblyAngularVelocity:Cross(ContactOffset)
 	local SideVelocity = ContactVelocity:Dot(SideDirection)
 	local MaximumForce = Data.SideGrip * NormalLoad
 	local SideForce = math.clamp(-SideVelocity * Data.SideStiffness, -MaximumForce, MaximumForce)
@@ -273,7 +276,7 @@ function Wheels.UpdateConfig(Data: WheelData, Config: WheelConfig)
 			FrictionVectorForce.Name = "SideGripForce"
 			FrictionVectorForce.Attachment0 = FrictionAttachment
 			FrictionVectorForce.RelativeTo = Enum.ActuatorRelativeTo.World
-			FrictionVectorForce.ApplyAtCenterOfMass = false
+			FrictionVectorForce.ApplyAtCenterOfMass = true
 			FrictionVectorForce.Parent = Data.Chassis
 
 			Data.FrictionAttachment = FrictionAttachment

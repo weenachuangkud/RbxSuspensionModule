@@ -194,7 +194,7 @@ Animation is visual only. Use HingeConstraints when wheels need actual physical 
 
 ## Lateral grip
 
-Raycast wheels do not get physical tire friction from Roblox, so lateral grip applies its own force at each wheel's ground contact point. It is enabled by default. Configure it per wheel only when you want to change its defaults:
+Raycast wheels do not get physical tire friction from Roblox, so lateral grip calculates a separate force for each grounded wheel. It is enabled by default. Each wheel calculates sideways slip from the chassis assembly's linear and angular velocity at that wheel's contact point, then applies its force through the chassis center of mass to avoid adding a separate contact-point torque. Configure it per wheel only when you want to change its defaults:
 
 ~~~lua
 Friction = {
@@ -204,7 +204,7 @@ Friction = {
 }
 ~~~
 
-The force opposes velocity along the wheel attachment's sideways axis, projected onto the ground plane. Its maximum magnitude is `SideGrip * NormalLoad`, where NormalLoad is estimated by projecting the current suspension force onto the ground normal. `SideStiffness` controls how strongly the force responds to sideways slip before reaching that limit. This is a simple lateral-slip resistance model, not a complete tire model; it does not simulate longitudinal grip, wheel rotation, braking, or drivetrain torque. The lateral force is applied at the raycast contact point so it can also produce chassis torque.
+Each wheel's force opposes velocity along its attachment's sideways axis, projected onto the ground plane. Contact velocity includes both `AssemblyLinearVelocity` and the angular-velocity contribution at the raycast contact point. Its maximum magnitude is `SideGrip * NormalLoad`, where NormalLoad is estimated by projecting the current suspension force onto the ground normal. `SideStiffness` controls how strongly the force responds to sideways slip before reaching that limit. The force is applied at the chassis center of mass, so each wheel contributes its own load-limited resistance without applying an extra torque at its contact point. This is a simple lateral-slip resistance model, not a complete tire model; it does not simulate longitudinal grip, wheel rotation, braking, or drivetrain torque.
 
 Lateral grip is enabled by default with `SideGrip = 1` and `SideStiffness = 1000`. You can override those values per wheel with a `Friction` table, or disable it with `Friction = { Enabled = false }`. Settings can also be changed later with `Suspension.UpdateWheel(WheelsID, Selector, { Friction = { ... } })`.
 
