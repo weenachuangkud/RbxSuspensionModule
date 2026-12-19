@@ -21,23 +21,13 @@ export type AnimatorConfig = {
 	AnimationEnabled: boolean?,
 }
 
-export type WheelConfig = SpringConfig & {
+export type WheelConfig = SpringConfig & AnimatorConfig & {
 	Attachment: Attachment,
 	VectorForce: VectorForce,
 	Direction: Vector3?,
 	GroundCheckHeight: number?,
 	RaycastParams: RaycastParams?,
 	Enabled: boolean?,
-
-	Motor: Motor6D?,
-	Radius: number?,
-	RotationAxis: Vector3?,
-	RollingDirection: Vector3?,
-	PositionAxis: Vector3?,
-	RotationOffset: CFrame?,
-	PositionOffset: CFrame?,
-	InitialRotation: number?,
-	AnimationEnabled: boolean?,
 }
 
 export type GroundData = {
