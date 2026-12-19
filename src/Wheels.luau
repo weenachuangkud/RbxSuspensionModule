@@ -250,7 +250,7 @@ function Wheels.UpdateDebug(Data: WheelData)
 	local Midpoint: Vector3 = Data.DebugOrigin + Difference * 0.5
 
 	Ray.Height = math.max(Distance, 0.01)
-	Ray.CFrame = CFrame.lookAt(Midpoint, EndPosition) * CFrame.Angles(math.pi / 2, 0, 0)
+	Ray.CFrame = CFrame.lookAt(Midpoint, EndPosition)
 	Ray.Color3 = if Data.GroundResult then Color3.fromRGB(50, 220, 100)
 		else Color3.fromRGB(235, 65, 65)
 
