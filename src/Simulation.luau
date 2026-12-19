@@ -1,4 +1,5 @@
 local RunService = game:GetService("RunService")
+local Wheels = require(script.Parent.Wheels)
 
 local Simulation = {}
 
@@ -14,7 +15,7 @@ local function Update(DeltaTime)
 		end
 
 		for _, Wheel in Data.Wheels do
-			Wheel:Update(DeltaTime)
+			Wheels.Update(Wheel, DeltaTime)
 		end
 	end
 end
