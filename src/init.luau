@@ -1,22 +1,13 @@
 local Wheels = require(script.Wheels)
 local Simulation = require(script.Simulation)
+local TypeDef = require(script.TypeDef)
 
-type WheelConfig = Wheels.WheelConfig
-type WheelData = Wheels.WheelData
-type WheelConfigMap = Wheels.WheelConfigMap
-
-type CollectionConfig = {
-	Chassis: BasePart,
-	Wheels: WheelConfigMap,
-}
-
-type CollectionData = {
-	Chassis: BasePart,
-	Wheels: {WheelData},
-	Count: number,
-}
-
-type WheelSelector = string | number
+type WheelConfig = TypeDef.WheelConfig
+type WheelData = TypeDef.WheelData
+type WheelConfigMap = TypeDef.WheelConfigMap
+type CollectionConfig = TypeDef.CollectionConfig
+type CollectionData = TypeDef.CollectionData
+type WheelSelector = TypeDef.WheelSelector
 
 local Suspension = {}
 
@@ -86,7 +77,7 @@ local function RemoveWheel(Data: CollectionData, Index: number): boolean
 	return true
 end
 
-function Suspension.Init(): boolean: boolean
+function Suspension.Init(): boolean
 	if ActiveMode == "Serial" then
 		return false
 	end
@@ -106,7 +97,7 @@ function Suspension.InitParallel(NumWorkers: number): never
 	error("Parallel simulation is not implemented yet; use Suspension.Init() for serial simulation", 2)
 end
 
-function Suspension.DeInit(): boolean: boolean
+function Suspension.DeInit(): boolean
 	if not ActiveMode then
 		return false
 	end
