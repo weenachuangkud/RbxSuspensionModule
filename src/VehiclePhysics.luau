@@ -16,6 +16,7 @@ local NextWeightPointsID = 0
 local MIN_DIAMETER = 0.05
 local MAX_DIAMETER = 2048
 local MAX_DENSITY = 100
+local TARGET_DENSITY = 90
 local MIN_DENSITY = 0.01
 
 local function ValidateWeightPoints(Chassis: BasePart, Points: {[string]: WeightPointConfig})
@@ -33,7 +34,7 @@ local function ValidateWeightPoints(Chassis: BasePart, Points: {[string]: Weight
 
 		local Diameter = math.max(
 			MIN_DIAMETER,
-			(6 * Config.Mass / (math.pi * MAX_DENSITY)) ^ (1 / 3)
+			(6 * Config.Mass / (math.pi * TARGET_DENSITY)) ^ (1 / 3)
 		)
 		local Volume = math.pi / 6 * Diameter ^ 3
 		local Density = Config.Mass / Volume
@@ -59,7 +60,7 @@ function VehiclePhysics.CreateWeightPoints(
 	for Key: string, Config: WeightPointConfig in Points do
 		local Diameter = math.max(
 			MIN_DIAMETER,
-			(6 * Config.Mass / (math.pi * MAX_DENSITY)) ^ (1 / 3)
+			(6 * Config.Mass / (math.pi * TARGET_DENSITY)) ^ (1 / 3)
 		)
 		local Volume = math.pi / 6 * Diameter ^ 3
 		local Density = Config.Mass / Volume
