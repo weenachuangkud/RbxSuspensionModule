@@ -50,6 +50,18 @@ export type AnimatorData = {
 	Enabled: boolean,
 }
 
+export type WheelReadData = {
+	Key: string | number?,
+	Attachment: Attachment,
+	VectorForce: VectorForce,
+	IsGrounded: boolean,
+	Compression: number,
+	Length: number,
+	Force: Vector3,
+	GroundResult: RaycastResult?,
+	Enabled: boolean,
+}
+
 export type WheelData = {
 	Key: string | number?,
 	Chassis: BasePart,
@@ -221,30 +233,37 @@ function Wheels.UpdateAll(WheelDataArray: {WheelData}, DeltaTime: number)
 end
 
 function Wheels.UpdateConfig(Data: WheelData, Config: WheelConfig)
-	for Key, Value in Config do
-		if Key == "Stiffness" then
-			Data.Stiffness = math.max(Value, 0)
-		elseif Key == "Damping" then
-			Data.Damping = math.max(Value, 0)
-		elseif Key == "FreeLength" then
-			Data.FreeLength = math.max(Value, 0)
-			Data.MinLength = math.min(Data.MinLength, Data.FreeLength)
-			Data.MaxLength = math.clamp(Data.MaxLength, Data.MinLength, Data.FreeLength)
-		elseif Key == "MinLength" then
-			Data.MinLength = math.clamp(Value, 0, Data.FreeLength)
-		elseif Key == "MaxLength" then
-			Data.MaxLength = math.clamp(Value, Data.MinLength, Data.FreeLength)
-		elseif Key == "GroundCheckHeight" then
-			Data.GroundCheckHeight = math.max(Value, 0.1)
-		elseif Key == "MaxForce" then
-			Data.MaxForce = math.max(Value, 0)
-		elseif Key == "Direction" and typeof(Value) == "Vector3" and Value.Magnitude > 0 then
-			Data.Direction = Value.Unit
-		elseif Key == "RaycastParams" then
-			Data.RaycastParams = Value
-		elseif Key == "Enabled" then
-			Wheels.SetEnabled(Data, Value)
-		end
+	if Config.Stiffness ~= nil then
+		Data.Stiffness = math.max(Config.Stiffness, 0)
+	end
+	if Config.Damping ~= nil then
+		Data.Damping = math.max(Config.Damping, 0)
+	end
+	if Config.FreeLength ~= nil then
+		Data.FreeLength = math.max(Config.FreeLength, 0)
+		Data.MinLength = math.min(Data.MinLength, Data.FreeLength)
+		Data.MaxLength = math.clamp(Data.MaxLength, Data.MinLength, Data.FreeLength)
+	end
+	if Config.MinLength ~= nil then
+		Data.MinLength = math.clamp(Config.MinLength, 0, Data.FreeLength)
+	end
+	if Config.MaxLength ~= nil then
+		Data.MaxLength = math.clamp(Config.MaxLength, Data.MinLength, Data.FreeLength)
+	end
+	if Config.GroundCheckHeight ~= nil then
+		Data.GroundCheckHeight = math.max(Config.GroundCheckHeight, 0.1)
+	end
+	if Config.MaxForce ~= nil then
+		Data.MaxForce = math.max(Config.MaxForce, 0)
+	end
+	if Config.Direction and Config.Direction.Magnitude > 0 then
+		Data.Direction = Config.Direction.Unit
+	end
+	if Config.RaycastParams then
+		Data.RaycastParams = Config.RaycastParams
+	end
+	if Config.Enabled ~= nil then
+		Wheels.SetEnabled(Data, Config.Enabled)
 	end
 
 	WheelAnimator.UpdateConfig(Data, Config)
@@ -264,7 +283,7 @@ function Wheels.SetEnabled(Data: WheelData, Enabled: boolean)
 	end
 end
 
-function Wheels.Read(Data: WheelData): WheelData
+function Wheels.Read(Data: WheelData): WheelReadData
 	return table.freeze({
 		Key = Data.Key,
 		Attachment = Data.Attachment,
@@ -275,7 +294,7 @@ function Wheels.Read(Data: WheelData): WheelData
 		Force = Data.Force,
 		GroundResult = Data.GroundResult,
 		Enabled = Data.Enabled,
-	}) :: any
+	})
 end
 
 function Wheels.Destroy(Data: WheelData)
