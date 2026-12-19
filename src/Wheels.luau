@@ -1,28 +1,104 @@
 local WheelAnimator = require(script.Parent.WheelAnimator)
 
+export type GroundDetectionMode = "Raycast" | "Spherecast" | "Blockcast"
+
+export type SpringConfig = {
+	FreeLength: number?,
+	MinLength: number?,
+	MaxLength: number?,
+	Stiffness: number?,
+	Damping: number?,
+	MaxForce: number?,
+}
+
+export type WheelConfig = SpringConfig & {
+	Attachment: Attachment,
+	VectorForce: VectorForce,
+	Direction: Vector3?,
+	GroundCheckHeight: number?,
+	RaycastParams: RaycastParams?,
+	Enabled: boolean?,
+
+	Motor: Motor6D?,
+	Radius: number?,
+	RotationAxis: Vector3?,
+	RollingDirection: Vector3?,
+	PositionAxis: Vector3?,
+	RotationOffset: CFrame?,
+	PositionOffset: CFrame?,
+	InitialRotation: number?,
+	AnimationEnabled: boolean?,
+}
+
+export type GroundData = {
+	IsGrounded: boolean,
+	Compression: number,
+	Length: number,
+	GroundResult: RaycastResult?,
+}
+
+export type AnimatorData = {
+	Motor: Motor6D,
+	BaseTransform: CFrame,
+	Radius: number,
+	RotationAxis: Vector3,
+	RollingDirection: Vector3,
+	PositionAxis: Vector3,
+	RotationOffset: CFrame,
+	PositionOffset: CFrame,
+	Rotation: number,
+	Enabled: boolean,
+}
+
+export type WheelData = {
+	Key: string | number?,
+	Chassis: BasePart,
+	Attachment: Attachment,
+	VectorForce: VectorForce,
+	RaycastParams: RaycastParams,
+	Direction: Vector3,
+
+	FreeLength: number,
+	MinLength: number,
+	MaxLength: number,
+	GroundCheckHeight: number,
+	Stiffness: number,
+	Damping: number,
+	MaxForce: number,
+	Enabled: boolean,
+
+	IsGrounded: boolean,
+	Compression: number,
+	Length: number,
+	Force: Vector3,
+	GroundResult: RaycastResult?,
+	Animator: AnimatorData?,
+	Destroyed: boolean,
+}
+
+export type WheelConfigMap = { [string | number]: WheelConfig }
+
 local Wheels = {}
 
-local function ValidateConfig(Config)
-	assert(type(Config) == "table", "Wheel config must be a table")
+local function ValidateConfig(Config: WheelConfig)
 	assert(Config.Attachment and Config.Attachment:IsA("Attachment"), "Wheel config requires an Attachment")
 	assert(Config.VectorForce and Config.VectorForce:IsA("VectorForce"), "Wheel config requires a VectorForce")
 end
 
-function Wheels.Create(Chassis, Config, Key)
+function Wheels.Create(Chassis: BasePart, Config: WheelConfig, Key: string | number?): WheelData
 	assert(Chassis and Chassis:IsA("BasePart"), "Chassis must be a BasePart")
 	ValidateConfig(Config)
 
-	local RaycastParamsObject = Config.RaycastParams
-	if not RaycastParamsObject then
-		RaycastParamsObject = RaycastParams.new()
+	local RaycastParamsObject: RaycastParams = Config.RaycastParams or RaycastParams.new()
+	if not Config.RaycastParams then
 		RaycastParamsObject.FilterType = Enum.RaycastFilterType.Exclude
 		RaycastParamsObject.FilterDescendantsInstances = { Chassis }
 	end
 
-	local FreeLength = math.max(Config.FreeLength or 2, 0)
-	local MinLength = math.clamp(Config.MinLength or 0, 0, FreeLength)
+	local FreeLength: number = math.max(Config.FreeLength or 2, 0)
+	local MinLength: number = math.clamp(Config.MinLength or 0, 0, FreeLength)
 
-	local Data = {
+	local Data: WheelData = {
 		Key = Key,
 		Chassis = Chassis,
 		Attachment = Config.Attachment,
@@ -45,6 +121,7 @@ function Wheels.Create(Chassis, Config, Key)
 		Length = FreeLength,
 		Force = Vector3.zero,
 		GroundResult = nil,
+		Animator = nil,
 		Destroyed = false,
 	}
 
@@ -52,26 +129,25 @@ function Wheels.Create(Chassis, Config, Key)
 	return Data
 end
 
-function Wheels.CreateAll(Chassis, Configs, Keys)
-	local Data = table.create(#Keys)
+function Wheels.CreateAll(Chassis: BasePart, Configs: WheelConfigMap, Keys: {string | number}): {WheelData}
+	local Data: {WheelData} = table.create(#Keys)
 
-	for _, Key in Keys do
+	for _, Key: string | number in Keys do
 		Data[#Data + 1] = Wheels.Create(Chassis, Configs[Key], Key)
 	end
 
 	return Data
 end
 
-local function Step(Data)
+local function Step(Data: WheelData)
 	if Data.Destroyed then
 		return
 	end
 
-	local Attachment = Data.Attachment
-	local VectorForce = Data.VectorForce
+	local Attachment: Attachment = Data.Attachment
+	local VectorForce: VectorForce = Data.VectorForce
 
-	if not Data.Enabled or not Attachment.Parent or not VectorForce.Parent
-		or not Data.Chassis.Parent then
+	if not Data.Enabled or not Attachment.Parent or not VectorForce.Parent or not Data.Chassis.Parent then
 		if VectorForce.Parent then
 			VectorForce.Force = Vector3.zero
 		end
@@ -83,10 +159,10 @@ local function Step(Data)
 		return
 	end
 
-	local Chassis = Data.Chassis
-	local Direction = Chassis.CFrame:VectorToWorldSpace(Data.Direction).Unit
-	local Origin = Attachment.WorldPosition
-	local Result = workspace:Raycast(
+	local Chassis: BasePart = Data.Chassis
+	local Direction: Vector3 = Chassis.CFrame:VectorToWorldSpace(Data.Direction).Unit
+	local Origin: Vector3 = Attachment.WorldPosition
+	local Result: RaycastResult? = workspace:Raycast(
 		Origin,
 		Direction * (Data.FreeLength + Data.GroundCheckHeight),
 		Data.RaycastParams
@@ -103,24 +179,24 @@ local function Step(Data)
 		return
 	end
 
-	local EffectiveLength = math.clamp(
+	local EffectiveLength: number = math.clamp(
 		Result.Distance - Data.GroundCheckHeight,
 		Data.MinLength,
 		Data.MaxLength
 	)
-	local Compression = math.clamp(
+	local Compression: number = math.clamp(
 		Data.FreeLength - EffectiveLength,
 		0,
 		Data.FreeLength - Data.MinLength
 	)
 
-	local SuspensionUp = -Direction
-	local PointVelocity = Chassis:GetVelocityAtPosition(Origin)
-	local SuspensionVelocity = PointVelocity:Dot(SuspensionUp)
-	local SpringForce = Compression * Data.Stiffness
-	local DampingForce = SuspensionVelocity * Data.Damping
-	local ForceMagnitude = math.clamp(SpringForce - DampingForce, 0, Data.MaxForce)
-	local Force = SuspensionUp * ForceMagnitude
+	local SuspensionUp: Vector3 = -Direction
+	local PointVelocity: Vector3 = Chassis:GetVelocityAtPosition(Origin)
+	local SuspensionVelocity: number = PointVelocity:Dot(SuspensionUp)
+	local SpringForce: number = Compression * Data.Stiffness
+	local DampingForce: number = SuspensionVelocity * Data.Damping
+	local ForceMagnitude: number = math.clamp(SpringForce - DampingForce, 0, Data.MaxForce)
+	local Force: Vector3 = SuspensionUp * ForceMagnitude
 
 	Data.IsGrounded = true
 	Data.Compression = Compression
@@ -129,7 +205,7 @@ local function Step(Data)
 	VectorForce.Force = Force
 end
 
-function Wheels.Update(Data, DeltaTime)
+function Wheels.Update(Data: WheelData, DeltaTime: number)
 	if Data.Destroyed then
 		return
 	end
@@ -138,15 +214,13 @@ function Wheels.Update(Data, DeltaTime)
 	WheelAnimator.Update(Data, DeltaTime)
 end
 
-function Wheels.UpdateAll(WheelData, DeltaTime)
-	for _, Data in WheelData do
+function Wheels.UpdateAll(WheelDataArray: {WheelData}, DeltaTime: number)
+	for _, Data: WheelData in WheelDataArray do
 		Wheels.Update(Data, DeltaTime)
 	end
 end
 
-function Wheels.UpdateConfig(Data, Config)
-	assert(type(Config) == "table", "Config must be a table")
-
+function Wheels.UpdateConfig(Data: WheelData, Config: WheelConfig)
 	for Key, Value in Config do
 		if Key == "Stiffness" then
 			Data.Stiffness = math.max(Value, 0)
@@ -176,7 +250,7 @@ function Wheels.UpdateConfig(Data, Config)
 	WheelAnimator.UpdateConfig(Data, Config)
 end
 
-function Wheels.SetEnabled(Data, Enabled)
+function Wheels.SetEnabled(Data: WheelData, Enabled: boolean)
 	Data.Enabled = Enabled
 	if not Enabled then
 		if Data.VectorForce.Parent then
@@ -190,7 +264,7 @@ function Wheels.SetEnabled(Data, Enabled)
 	end
 end
 
-function Wheels.Read(Data)
+function Wheels.Read(Data: WheelData): WheelData
 	return table.freeze({
 		Key = Data.Key,
 		Attachment = Data.Attachment,
@@ -201,10 +275,10 @@ function Wheels.Read(Data)
 		Force = Data.Force,
 		GroundResult = Data.GroundResult,
 		Enabled = Data.Enabled,
-	})
+	}) :: any
 end
 
-function Wheels.Destroy(Data)
+function Wheels.Destroy(Data: WheelData)
 	if Data.Destroyed then
 		return
 	end
