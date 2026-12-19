@@ -1,6 +1,6 @@
 # RbxSuspensionModule
 
-A configurable, data-oriented vehicle suspension framework for Roblox.
+A configurable vehicle suspension framework for Roblox.
 
 > Prototype. The current implementation provides serial raycast suspension and Motor6D wheel animation. Native constraints and true Actor-based parallel execution are not implemented yet.
 
@@ -77,7 +77,7 @@ Suspension.DeleteWheels(WheelsID)
 | InitParallel(NumWorkers) | Reserved API for Actor-based parallel simulation. Currently raises an error because parallel execution is not implemented. |
 | DeInit() | Stops the active simulation and clears applied suspension forces. Keeps wheel collections and their configuration so the simulation can be initialized again. |
 
-Create and delete wheel collections independently of the simulation lifecycle. Collections created before or during initialization are registered automatically, but they only simulate while the framework is initialized.
+Each Wheel instance represents one physical suspension point. The collection manager creates and manages those instances, while the simulation iterates over them. Create and delete wheel collections independently of the simulation lifecycle. Collections created before or during initialization are registered automatically, but they only simulate while the framework is initialized.
 
 Only one simulation mode can be active. Call DeInit() before switching modes once parallel execution is implemented.
 
@@ -94,7 +94,7 @@ Only one simulation mode can be active. Call DeInit() before switching modes onc
 
 Read state through Suspension.Wheels[WheelsID][Selector]. The collection exposes WheelCount. Wheel state is returned as a frozen snapshot containing Key, Attachment, VectorForce, IsGrounded, Compression, Length, Force, GroundResult and Enabled.
 
-Numeric selectors mean the wheel's current dense storage index. Deleting a wheel uses swap-removal, so indices can change. String keys remain stable.
+Numeric selectors mean the wheel's current dense storage index. Deleting a wheel uses swap-removal, so indices can change. String keys remain stable. The wheel objects themselves own their settings and runtime state; the manager only keeps an ordered list and a string-key lookup.
 
 ## Wheel configuration
 
