@@ -3,6 +3,13 @@ local TypeDef = require(script.Parent.TypeDef)
 type WheelData = TypeDef.WheelData
 type DebugData = TypeDef.DebugData
 
+local DebugFolder = workspace.Terrain:FindFirstChild("SuspensionDebug")
+if not DebugFolder then
+	DebugFolder = Instance.new("Folder")
+	DebugFolder.Name = "SuspensionDebugs"
+	Debug.Parent = workspace.Terrain
+end
+
 local SuspensionDebug = {}
 
 local function CreateSphere(Name: string, Parent: Instance, Color: Color3): SphereHandleAdornment
@@ -55,7 +62,7 @@ function SuspensionDebug.SetEnabled(Data: WheelData, Enabled: boolean)
 
 	local Folder = Instance.new("Folder")
 	Folder.Name = "SuspensionDebug_" .. tostring(Data.Key or "Wheel")
-	Folder.Parent = workspace.Terrain
+	Folder.Parent = DebugFolder
 
 	local Debug: DebugData = {
 		Folder = Folder,
