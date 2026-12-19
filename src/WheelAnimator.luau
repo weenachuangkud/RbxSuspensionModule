@@ -1,36 +1,10 @@
+local TypeDef = require(script.Parent.TypeDef)
+
+type AnimatorData = TypeDef.AnimatorData
+type WheelData = TypeDef.WheelData
+type AnimatorConfig = TypeDef.AnimatorConfig
+
 local WheelAnimator = {}
-
-export type AnimatorData = {
-	Motor: Motor6D,
-	BaseTransform: CFrame,
-	Radius: number,
-	RotationAxis: Vector3,
-	RollingDirection: Vector3,
-	PositionAxis: Vector3,
-	RotationOffset: CFrame,
-	PositionOffset: CFrame,
-	Rotation: number,
-	Enabled: boolean,
-}
-
-type WheelData = {
-	Animator: AnimatorData?,
-	Attachment: Attachment,
-	Chassis: BasePart,
-	Compression: number,
-}
-
-type AnimatorConfig = {
-	Motor: Motor6D?,
-	Radius: number?,
-	RotationAxis: Vector3?,
-	RollingDirection: Vector3?,
-	PositionAxis: Vector3?,
-	RotationOffset: CFrame?,
-	PositionOffset: CFrame?,
-	InitialRotation: number?,
-	AnimationEnabled: boolean?,
-}
 
 local function GetConfig(Config: AnimatorConfig, Existing: AnimatorData?): AnimatorData?
 	local Motor: Motor6D? = Config.Motor or (Existing and Existing.Motor)
