@@ -83,6 +83,7 @@ export type WheelData = {
 	Damping: number,
 	MaxForce: number,
 	Enabled: boolean,
+	DebugEnabled: boolean,
 
 	IsGrounded: boolean,
 	Compression: number,
