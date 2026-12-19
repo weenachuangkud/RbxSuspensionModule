@@ -34,7 +34,7 @@ function Simulation.Unregister(WheelsID: number)
 	Collections[WheelsID] = nil
 end
 
-function Simulation.Start()
+function Simulation.Start(): ()
 	if Running then
 		return
 	end
@@ -43,7 +43,7 @@ function Simulation.Start()
 	Connection = RunService.PreSimulation:Connect(Update)
 end
 
-function Simulation.Stop()
+function Simulation.Stop(): ()
 	if not Running then
 		return
 	end
