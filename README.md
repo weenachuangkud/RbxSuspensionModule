@@ -140,7 +140,6 @@ This is an additive mass prototype, not a complete custom-weight override. It do
 | FreeLength | 2 | Full suspension extension. |
 | MinLength | 0 | Minimum suspension length. |
 | MaxLength | FreeLength | Maximum suspension length. |
-
 | Stiffness | 4000 | Spring stiffness. |
 | Damping | 600 | Damping coefficient. |
 | MaxForce | math.huge | Maximum suspension force. |
