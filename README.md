@@ -37,6 +37,9 @@ local WheelsID = Suspension.CreateWheels({
     },
 })
 
+-- Start the serial simulation after creating your wheel collections.
+Suspension.Init()
+
 -- Select a wheel by key or current numeric index.
 Suspension.UpdateWheel(WheelsID, "LeftFront", {
     Stiffness = 5000,
@@ -58,8 +61,25 @@ Suspension.CreateWheel(WheelsID, "Spare", {
 })
 
 Suspension.DeleteWheel(WheelsID, "Spare")
+
+-- Stop simulation without deleting wheel collections.
+Suspension.DeInit()
+
+-- Delete the collection when it is no longer needed.
 Suspension.DeleteWheels(WheelsID)
 ~~~
+
+## Lifecycle
+
+| API | Description |
+|---|---|
+| Init() | Starts the serial simulation. Safe to call again while serial simulation is already running. |
+| InitParallel(NumWorkers) | Reserved API for Actor-based parallel simulation. Currently raises an error because parallel execution is not implemented. |
+| DeInit() | Stops the active simulation and clears applied suspension forces. Keeps wheel collections and their configuration so the simulation can be initialized again. |
+
+Create and delete wheel collections independently of the simulation lifecycle. Collections created before or during initialization are registered automatically, but they only simulate while the framework is initialized.
+
+Only one simulation mode can be active. Call DeInit() before switching modes once parallel execution is implemented.
 
 ## Public API
 
@@ -94,7 +114,6 @@ Numeric selectors mean the wheel's current dense storage index. Deleting a wheel
 | MaxForce | math.huge | Maximum suspension force. |
 | RaycastParams | Excludes chassis | Custom raycast filtering. |
 | Enabled | true | Whether the wheel simulates. |
-| SimulationMode | Serial | Use Parallel to select the current serial fallback. |
 
 If custom RaycastParams are supplied, configure them to exclude the vehicle. The VectorForce should apply force to the chassis and use World-relative force.
 
@@ -116,5 +135,5 @@ Animation is visual only. Use HingeConstraints when wheels need actual physical 
 
 - Only raycast suspension is implemented.
 - Friction, tire traction, steering, braking, and drivetrain forces are outside this module.
-- ParallelSimulation currently schedules through the serial simulation loop. It is not true Actor parallel execution.
+- InitParallel() is not implemented yet. It validates the worker count and reports that Actor-based parallel execution is unavailable; it does not silently fall back to serial execution.
 - Native SpringConstraint integration and hybrid mode are future work.
