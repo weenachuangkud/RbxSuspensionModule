@@ -77,7 +77,7 @@ Suspension.DeleteWheels(WheelsID)
 | InitParallel(NumWorkers) | Reserved API for Actor-based parallel simulation. Currently raises an error because parallel execution is not implemented. |
 | DeInit() | Stops the active simulation and clears applied suspension forces. Keeps wheel collections and their configuration so the simulation can be initialized again. |
 
-Each Wheel instance represents one physical suspension point. The collection manager creates and manages those instances, while the simulation iterates over them. Create and delete wheel collections independently of the simulation lifecycle. Collections created before or during initialization are registered automatically, but they only simulate while the framework is initialized.
+Each wheel is stored as a plain data record. Wheels.luau provides functions to create, update, configure, read, enable, and destroy those records; it does not create Wheel objects or use metatables. Create and delete wheel collections independently of the simulation lifecycle. Collections created before or during initialization are registered automatically, but they only simulate while the framework is initialized.
 
 Only one simulation mode can be active. Call DeInit() before switching modes once parallel execution is implemented.
 
@@ -94,7 +94,7 @@ Only one simulation mode can be active. Call DeInit() before switching modes onc
 
 Read state through Suspension.Wheels[WheelsID][Selector]. The collection exposes WheelCount. Wheel state is returned as a frozen snapshot containing Key, Attachment, VectorForce, IsGrounded, Compression, Length, Force, GroundResult and Enabled.
 
-Numeric selectors mean the wheel's current dense storage index. Deleting a wheel uses swap-removal, so indices can change. String keys remain stable. The wheel objects themselves own their settings and runtime state; the manager only keeps an ordered list and a string-key lookup.
+Numeric selectors mean the wheel's current dense storage index. Deleting a wheel uses swap-removal, so indices can change. String keys remain stable. The collection stores one ordered array of wheel data records. A numeric selector accesses the current array index, while a string selector searches the record keys. No parallel key/index lookup arrays are stored.
 
 ## Wheel configuration
 
