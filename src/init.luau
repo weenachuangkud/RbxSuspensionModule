@@ -14,6 +14,7 @@ local Suspension = {}
 local Collections: {[number]: CollectionData} = {}
 local NextWheelsID: number = 0
 local ActiveMode: string? = nil
+local DebugEnabled: boolean = false
 
 local function GetCollection(WheelsID: number): CollectionData
 	local Data: CollectionData? = Collections[WheelsID]
@@ -51,6 +52,9 @@ local function AddWheel(Data: CollectionData, Key: WheelSelector, Config: WheelC
 	end
 
 	local NewWheel: WheelData = Wheels.Create(Data.Chassis, Config, Key)
+	if DebugEnabled then
+		Wheels.SetDebugEnabled(NewWheel, true)
+	end
 	Data.Wheels[#Data.Wheels + 1] = NewWheel
 	Data.Count += 1
 
@@ -177,11 +181,24 @@ function Suspension.UpdateWheel(WheelsID: number, Selector: WheelSelector, Confi
 end
 
 function Suspension.SetDebugEnabled(Enabled: boolean): ()
+	DebugEnabled = Enabled
+
 	for _, Collection: CollectionData in Collections do
 		for _, Wheel: WheelData in Collection.Wheels do
 			Wheels.SetDebugEnabled(Wheel, Enabled)
 		end
 	end
+end
+
+function Suspension.SetWheelDebugEnabled(WheelsID: number, Selector: WheelSelector, Enabled: boolean): boolean
+	local Data: CollectionData = GetCollection(WheelsID)
+	local Target: WheelData? = ResolveWheel(Data, Selector)
+	if not Target then
+		return false
+	end
+
+	Wheels.SetDebugEnabled(Target, Enabled)
+	return true
 end
 
 function Suspension.SetWheelEnabled(WheelsID: number, Selector: WheelSelector, Enabled: boolean): boolean
