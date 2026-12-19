@@ -41,7 +41,24 @@ function WheelAnimator.UpdateConfig(Data, Index, Config)
 		or Config.AnimationEnabled ~= nil
 
 	if HasAnimationConfig then
-		Data.Motors[Index] = GetAnimatorConfig(Config, Data.Motors[Index])
+		local Existing = Data.Motors[Index]
+		if Existing and Config.Motor and Existing.Motor ~= Config.Motor and Existing.Motor.Parent then
+			Existing.Motor.Transform = Existing.BaseTransform
+		end
+
+		local Animator = GetAnimatorConfig(Config, Existing)
+		Data.Motors[Index] = Animator
+
+		if Animator and not Animator.Enabled and Animator.Motor.Parent then
+			Animator.Motor.Transform = Animator.BaseTransform
+		end
+	end
+end
+
+function WheelAnimator.Reset(Data, Index)
+	local Animator = Data.Motors[Index]
+	if Animator and Animator.Motor.Parent then
+		Animator.Motor.Transform = Animator.BaseTransform
 	end
 end
 
