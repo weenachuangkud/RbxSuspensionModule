@@ -1,4 +1,5 @@
 local Wheels = require(script.Wheels)
+local VehiclePhysics = require(script.VehiclePhysics)
 local Simulation = require(script.Simulation)
 local TypeDef = require(script.TypeDef)
 
@@ -247,5 +248,6 @@ local WheelViews = setmetatable({}, {
 })
 
 Suspension.Wheels = WheelViews
+Suspension.VehiclePhysics = VehiclePhysics
 
 return Suspension

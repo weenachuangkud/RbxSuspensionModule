@@ -19,7 +19,7 @@ local WheelsID = Suspension.CreateWheels({
             Attachment = Vehicle.Wheels.LeftFront.SuspensionAttachment,
             VectorForce = Vehicle.Wheels.LeftFront.VectorForce,
             Motor = Vehicle.Wheels.LeftFront.Motor,
-            Radius = 1.25,
+            WheelRadius = 1.25,
             FreeLength = 2,
             Stiffness = 4000,
             Damping = 600,
@@ -29,7 +29,7 @@ local WheelsID = Suspension.CreateWheels({
             Attachment = Vehicle.Wheels.RightFront.SuspensionAttachment,
             VectorForce = Vehicle.Wheels.RightFront.VectorForce,
             Motor = Vehicle.Wheels.RightFront.Motor,
-            Radius = 1.25,
+            WheelRadius = 1.25,
             FreeLength = 2,
             Stiffness = 4000,
             Damping = 600,
@@ -91,10 +91,44 @@ Only one simulation mode can be active. Call DeInit() before switching modes onc
 | DeleteWheel(WheelsID, Selector) | Removes one wheel by index or string key. |
 | UpdateWheel(WheelsID, Selector, Config) | Updates supported settings by index or string key. |
 | SetWheelEnabled(WheelsID, Selector, Enabled) | Enables or disables a wheel's suspension simulation. |
+| SetDebugEnabled(Enabled) | Enables or disables suspension debug visualization for every wheel. |
+| SetWheelDebugEnabled(WheelsID, Selector, Enabled) | Enables or disables debug visualization for one wheel. |
 
 Read state through Suspension.Wheels[WheelsID][Selector]. The collection exposes WheelCount. Wheel state is returned as a frozen snapshot containing Key, Attachment, VectorForce, IsGrounded, Compression, Length, Force, GroundResult and Enabled.
 
 Numeric selectors mean the wheel's current dense storage index. Deleting a wheel uses swap-removal, so indices can change. String keys remain stable. The collection stores one ordered array of wheel data records. A numeric selector accesses the current array index, while a string selector searches the record keys. No parallel key/index lookup arrays are stored.
+
+## Vehicle weight points (prototype)
+
+Use Attachments as editable locations for additional vehicle mass. The framework creates invisible, non-collidable ballast parts at those locations and welds them to the chassis assembly.
+
+~~~lua
+local WeightPointsID = Suspension.VehiclePhysics.CreateWeightPoints(Chassis, {
+    FrontLeft = {
+        Attachment = Chassis.WeightPoints.FrontLeft,
+        Mass = 100,
+    },
+
+    FrontRight = {
+        Attachment = Chassis.WeightPoints.FrontRight,
+        Mass = 100,
+    },
+
+    Rear = {
+        Attachment = Chassis.WeightPoints.Rear,
+        Mass = 300,
+    },
+})
+
+-- Remove the added mass when it is no longer needed.
+Suspension.VehiclePhysics.DeleteWeightPoints(WeightPointsID)
+~~~
+
+Each point adds its configured mass to the existing Roblox assembly mass. It does not replace or override the mass of the chassis or its other parts. The position of each ballast contributes to the assembly's center of mass and inertia, so separate front/rear or left/right points can shift the balance.
+
+The Attachment is a placement marker; it does not add mass by itself. The generated ballast parts are invisible, non-collidable, non-touchable, and non-queryable. Keep the weight-point Attachments positioned where the corresponding mass should be concentrated.
+
+This is an additive mass prototype, not a complete custom-weight override. It does not yet provide a target total vehicle mass or automatically calculate a requested front/rear percentage.
 
 ## Wheel configuration
 
@@ -103,12 +137,11 @@ Numeric selectors mean the wheel's current dense storage index. Deleting a wheel
 | Attachment | Required | Force point and ray origin. |
 | VectorForce | Required | Applies suspension force to the chassis. |
 | Motor | nil | Optional Motor6D for visual animation. |
-| Radius | 1 | Wheel radius used for visual rotation. |
+| WheelRadius | 1 | Physical wheel radius. Extends the raycast range and is subtracted from the hit distance; also controls visual rolling speed. It is independent of debug visualization. |
 | Direction | (0, -1, 0) | Ray direction in chassis-local space. |
 | FreeLength | 2 | Full suspension extension. |
 | MinLength | 0 | Minimum suspension length. |
 | MaxLength | FreeLength | Maximum suspension length. |
-| GroundCheckHeight | 0.1 | Extra ray length before suspension travel. |
 | Stiffness | 4000 | Spring stiffness. |
 | Damping | 600 | Damping coefficient. |
 | MaxForce | math.huge | Maximum suspension force. |
@@ -117,9 +150,34 @@ Numeric selectors mean the wheel's current dense storage index. Deleting a wheel
 
 If custom RaycastParams are supplied, configure them to exclude the vehicle. The VectorForce should apply force to the chassis and use World-relative force.
 
+## Suspension debug visualization
+
+Debug visualization is optional and independent of wheel physics. It shows the wheel's current position as two segments:
+
+- **Blue:** suspension length, from the ray origin to the current wheel center (`Length`).
+- **Green:** wheel radius, from the wheel center to the wheel bottom (`WheelRadius`).
+- **Orange marker:** suspension/raycast origin.
+- **Blue marker:** current wheel center.
+- **Green marker:** actual Raycast hit position.
+
+The debug segments visualize the current physical wheel position. They do not represent the maximum ground-detection range, which remains a separate Raycast of `MaxLength + WheelRadius`. `Length` is measured from the origin to the wheel center after subtracting `WheelRadius` from the hit distance.
+
+~~~lua
+-- Enable debug visualization for every wheel.
+Suspension.SetDebugEnabled(true)
+
+-- Enable debug visualization for one wheel.
+Suspension.SetWheelDebugEnabled(WheelsID, "LeftFront", true)
+
+-- Disable all suspension debug visuals.
+Suspension.SetDebugEnabled(false)
+~~~
+
+Debug visuals do not affect ray length, WheelRadius, suspension forces, or ground detection. The implementation is kept in SuspensionDebug.luau, separate from wheel simulation and animation.
+
 ## Wheel animation
 
-When a Motor6D is supplied, WheelAnimator rotates it using Motor6D.Transform. Optional animation settings:
+When a Motor6D is supplied, WheelAnimator rotates it using Motor6D.Transform and the wheel's WheelRadius. Optional animation settings:
 
 - RotationAxis (default local X)
 - RollingDirection (default local -Z)
