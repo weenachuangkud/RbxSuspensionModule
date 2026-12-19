@@ -1,3 +1,139 @@
 # RbxSuspensionModule
 
-A configurable Roblox vehicle suspension framework.
+A configurable vehicle suspension framework for Roblox.
+
+> Prototype. The current implementation provides serial raycast suspension and Motor6D wheel animation. Native constraints and true Actor-based parallel execution are not implemented yet.
+
+## Setup
+
+Map src as a ModuleScript using Rojo. The included default.project.json maps it to a Suspension ModuleScript.
+
+~~~lua
+local Suspension = require(ReplicatedStorage.Suspension)
+
+local WheelsID = Suspension.CreateWheels({
+    Chassis = Vehicle.PrimaryPart,
+
+    Wheels = {
+        LeftFront = {
+            Attachment = Vehicle.Wheels.LeftFront.SuspensionAttachment,
+            VectorForce = Vehicle.Wheels.LeftFront.VectorForce,
+            Motor = Vehicle.Wheels.LeftFront.Motor,
+            Radius = 1.25,
+            FreeLength = 2,
+            Stiffness = 4000,
+            Damping = 600,
+        },
+
+        RightFront = {
+            Attachment = Vehicle.Wheels.RightFront.SuspensionAttachment,
+            VectorForce = Vehicle.Wheels.RightFront.VectorForce,
+            Motor = Vehicle.Wheels.RightFront.Motor,
+            Radius = 1.25,
+            FreeLength = 2,
+            Stiffness = 4000,
+            Damping = 600,
+        },
+    },
+})
+
+-- Start the serial simulation after creating your wheel collections.
+Suspension.Init()
+
+-- Select a wheel by key or current numeric index.
+Suspension.UpdateWheel(WheelsID, "LeftFront", {
+    Stiffness = 5000,
+})
+
+Suspension.UpdateWheel(WheelsID, 2, {
+    Damping = 800,
+})
+
+-- Read-only wheel state.
+local FrontWheel = Suspension.Wheels[WheelsID].LeftFront
+print(FrontWheel.IsGrounded, FrontWheel.Compression, FrontWheel.Length, FrontWheel.Force)
+
+-- Add and remove wheels at runtime.
+Suspension.CreateWheel(WheelsID, "Spare", {
+    Attachment = Vehicle.Wheels.Spare.SuspensionAttachment,
+    VectorForce = Vehicle.Wheels.Spare.VectorForce,
+    FreeLength = 2,
+})
+
+Suspension.DeleteWheel(WheelsID, "Spare")
+
+-- Stop simulation without deleting wheel collections.
+Suspension.DeInit()
+
+-- Delete the collection when it is no longer needed.
+Suspension.DeleteWheels(WheelsID)
+~~~
+
+## Lifecycle
+
+| API | Description |
+|---|---|
+| Init() | Starts the serial simulation. Safe to call again while serial simulation is already running. |
+| InitParallel(NumWorkers) | Reserved API for Actor-based parallel simulation. Currently raises an error because parallel execution is not implemented. |
+| DeInit() | Stops the active simulation and clears applied suspension forces. Keeps wheel collections and their configuration so the simulation can be initialized again. |
+
+Each wheel is stored as a plain data record. Wheels.luau provides functions to create, update, configure, read, enable, and destroy those records; it does not create Wheel objects or use metatables. Create and delete wheel collections independently of the simulation lifecycle. Collections created before or during initialization are registered automatically, but they only simulate while the framework is initialized.
+
+Only one simulation mode can be active. Call DeInit() before switching modes once parallel execution is implemented.
+
+## Public API
+
+| API | Description |
+|---|---|
+| CreateWheels(Config) | Creates a wheel collection and returns its WheelsID. |
+| DeleteWheels(WheelsID) | Removes a collection and clears its forces. |
+| CreateWheel(WheelsID, Key, Config) | Adds a wheel and returns its current index. |
+| DeleteWheel(WheelsID, Selector) | Removes one wheel by index or string key. |
+| UpdateWheel(WheelsID, Selector, Config) | Updates supported settings by index or string key. |
+| SetWheelEnabled(WheelsID, Selector, Enabled) | Enables or disables a wheel's suspension simulation. |
+
+Read state through Suspension.Wheels[WheelsID][Selector]. The collection exposes WheelCount. Wheel state is returned as a frozen snapshot containing Key, Attachment, VectorForce, IsGrounded, Compression, Length, Force, GroundResult and Enabled.
+
+Numeric selectors mean the wheel's current dense storage index. Deleting a wheel uses swap-removal, so indices can change. String keys remain stable. The collection stores one ordered array of wheel data records. A numeric selector accesses the current array index, while a string selector searches the record keys. No parallel key/index lookup arrays are stored.
+
+## Wheel configuration
+
+| Property | Default | Description |
+|---|---:|---|
+| Attachment | Required | Force point and ray origin. |
+| VectorForce | Required | Applies suspension force to the chassis. |
+| Motor | nil | Optional Motor6D for visual animation. |
+| Radius | 1 | Wheel radius used for visual rotation. |
+| Direction | (0, -1, 0) | Ray direction in chassis-local space. |
+| FreeLength | 2 | Full suspension extension. |
+| MinLength | 0 | Minimum suspension length. |
+| MaxLength | FreeLength | Maximum suspension length. |
+| GroundCheckHeight | 0.1 | Extra ray length before suspension travel. |
+| Stiffness | 4000 | Spring stiffness. |
+| Damping | 600 | Damping coefficient. |
+| MaxForce | math.huge | Maximum suspension force. |
+| RaycastParams | Excludes chassis | Custom raycast filtering. |
+| Enabled | true | Whether the wheel simulates. |
+
+If custom RaycastParams are supplied, configure them to exclude the vehicle. The VectorForce should apply force to the chassis and use World-relative force.
+
+## Wheel animation
+
+When a Motor6D is supplied, WheelAnimator rotates it using Motor6D.Transform. Optional animation settings:
+
+- RotationAxis (default local X)
+- RollingDirection (default local -Z)
+- PositionAxis (default local Y)
+- RotationOffset (CFrame)
+- PositionOffset (CFrame)
+- InitialRotation (number)
+- AnimationEnabled (boolean)
+
+Animation is visual only. Use HingeConstraints when wheels need actual physical rotation or collision behavior. Motor6D.Transform does not replicate, so run visual animation on the appropriate client.
+
+## Current limitations
+
+- Only raycast suspension is implemented.
+- Friction, tire traction, steering, braking, and drivetrain forces are outside this module.
+- InitParallel() is not implemented yet. It validates the worker count and reports that Actor-based parallel execution is unavailable; it does not silently fall back to serial execution.
+- Native SpringConstraint integration and hybrid mode are future work.

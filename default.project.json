@@ -1,0 +1,9 @@
+{
+  "name": "RbxSuspensionModule",
+  "tree": {
+    "$className": "Folder",
+    "Suspension": {
+      "$path": "src"
+    }
+  }
+}
