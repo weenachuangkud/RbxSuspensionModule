@@ -1,4 +1,5 @@
 local WheelAnimator = require(script.Parent.WheelAnimator)
+local SuspensionDebug = require(script.Parent.SuspensionDebug)
 local TypeDef = require(script.Parent.TypeDef)
 
 type WheelConfig = TypeDef.WheelConfig
@@ -57,13 +58,7 @@ function Wheels.Create(Chassis: BasePart, Config: WheelConfig, Key: string | num
 		Force = Vector3.zero,
 		GroundResult = nil,
 		Animator = nil,
-		DebugFolder = nil,
-		DebugRay = nil,
-		DebugOriginAdornment = nil,
-		DebugHit = nil,
-		DebugLabel = nil,
-		DebugOrigin = Vector3.zero,
-		DebugEnd = Vector3.zero,
+		Debug = nil,
 		Destroyed = false,
 	}
 
@@ -117,7 +112,7 @@ local function Step(Data: WheelData)
 		Data.Length = Data.FreeLength
 		Data.Force = Vector3.zero
 		Data.GroundResult = nil
-		Wheels.UpdateDebug(Data)
+		SuspensionDebug.Update(Data)
 		return
 	end
 
@@ -132,8 +127,7 @@ local function Step(Data: WheelData)
 	)
 
 	Data.GroundResult = Result
-	Data.DebugOrigin = Origin
-	Data.DebugEnd = Origin + CastDirection
+	SuspensionDebug.Update(Data, Origin, Origin + CastDirection)
 
 	if not Result then
 		Data.IsGrounded = false
@@ -141,7 +135,7 @@ local function Step(Data: WheelData)
 		Data.Length = Data.FreeLength
 		Data.Force = Vector3.zero
 		VectorForce.Force = Vector3.zero
-		Wheels.UpdateDebug(Data)
+		SuspensionDebug.Update(Data)
 		return
 	end
 
@@ -170,100 +164,12 @@ local function Step(Data: WheelData)
 	Data.Length = EffectiveLength
 	Data.Force = Force
 	VectorForce.Force = Force
-	Wheels.UpdateDebug(Data)
-end
-
-local function CreateDebugSphere(Name: string, Parent: Instance, Color: Color3): SphereHandleAdornment
-	local Adornment = Instance.new("SphereHandleAdornment")
-	Adornment.Name = Name
-	Adornment.Adornee = workspace.Terrain
-	Adornment.Radius = 0.15
-	Adornment.Color3 = Color
-	Adornment.Transparency = 0
-	Adornment.ZIndex = 1
-	Adornment.AlwaysOnTop = true
-	Adornment.Parent = Parent
-	return Adornment
-end
-
-local function CreateDebugRay(Name: string, Parent: Instance): CylinderHandleAdornment
-	local Adornment = Instance.new("CylinderHandleAdornment")
-	Adornment.Name = Name
-	Adornment.Adornee = workspace.Terrain
-	Adornment.Radius = 0.04
-	Adornment.Color3 = Color3.fromRGB(235, 65, 65)
-	Adornment.Transparency = 0
-	Adornment.ZIndex = 1
-	Adornment.AlwaysOnTop = true
-	Adornment.Parent = Parent
-	return Adornment
+	SuspensionDebug.Update(Data)
 end
 
 function Wheels.SetDebugEnabled(Data: WheelData, Enabled: boolean)
 	Data.DebugEnabled = Enabled
-
-	if not Enabled then
-		if Data.DebugFolder then
-			Data.DebugFolder:Destroy()
-			Data.DebugFolder = nil
-			Data.DebugRay = nil
-			Data.DebugHit = nil
-			Data.DebugLabel = nil
-		end
-		return
-	end
-
-	if Data.DebugFolder then
-		return
-	end
-
-	local Folder: Folder = Instance.new("Folder")
-	Folder.Name = "SuspensionDebug_" .. tostring(Data.Key or "Wheel")
-	Folder.Parent = workspace.Terrain
-
-	Data.DebugFolder = Folder
-	Data.DebugRay = CreateDebugRay("GroundCheckRay", Folder)
-	Data.DebugOriginAdornment = CreateDebugSphere(
-		"GroundCheckOrigin",
-		Folder,
-		Color3.fromRGB(255, 170, 0)
-	)
-	Data.DebugHit = CreateDebugSphere(
-		"GroundCheckHit",
-		Folder,
-		Color3.fromRGB(50, 220, 100)
-	)
-	Data.DebugHit.Transparency = 1
-
-	Wheels.UpdateDebug(Data)
-end
-
-function Wheels.UpdateDebug(Data: WheelData)
-	local Ray: CylinderHandleAdornment? = Data.DebugRay
-	if not Ray then
-		return
-	end
-
-	local Difference: Vector3 = Data.DebugEnd - Data.DebugOrigin
-	local Distance: number = Difference.Magnitude
-	local EndPosition: Vector3 = Data.DebugEnd
-	local Midpoint: Vector3 = Data.DebugOrigin + Difference * 0.5
-
-	Ray.Height = math.max(Distance, 0.01)
-	Ray.CFrame = CFrame.lookAt(Midpoint, EndPosition)
-	Ray.Color3 = if Data.GroundResult then Color3.fromRGB(50, 220, 100)
-		else Color3.fromRGB(235, 65, 65)
-
-	local OriginAdornment: SphereHandleAdornment? = Data.DebugOriginAdornment
-	if OriginAdornment then
-		OriginAdornment.CFrame = CFrame.new(Data.DebugOrigin)
-	end
-
-	local HitAdornment: SphereHandleAdornment? = Data.DebugHit
-	if HitAdornment then
-		HitAdornment.CFrame = CFrame.new(EndPosition)
-		HitAdornment.Transparency = if Data.GroundResult then 0 else 1
-	end
+	SuspensionDebug.SetEnabled(Data, Enabled)
 end
 
 function Wheels.Update(Data: WheelData, DeltaTime: number)
