@@ -14,9 +14,7 @@ local function Update(DeltaTime)
 			continue
 		end
 
-		for _, Wheel in Data.Wheels do
-			Wheels.Update(Wheel, DeltaTime)
-		end
+		Wheels.UpdateAll(Data.Wheels, DeltaTime)
 	end
 end
 
