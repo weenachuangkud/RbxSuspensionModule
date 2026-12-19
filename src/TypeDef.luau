@@ -11,7 +11,6 @@ export type SpringConfig = {
 
 export type AnimatorConfig = {
 	Motor: Motor6D?,
-	Radius: number?,
 	RotationAxis: Vector3?,
 	RollingDirection: Vector3?,
 	PositionAxis: Vector3?,
@@ -25,7 +24,7 @@ export type WheelConfig = SpringConfig & AnimatorConfig & {
 	Attachment: Attachment,
 	VectorForce: VectorForce,
 	Direction: Vector3?,
-	GroundCheckHeight: number?,
+	WheelRadius: number?,
 	RaycastParams: RaycastParams?,
 	Enabled: boolean?,
 }
@@ -40,7 +39,6 @@ export type GroundData = {
 export type AnimatorData = {
 	Motor: Motor6D,
 	BaseTransform: CFrame,
-	Radius: number,
 	RotationAxis: Vector3,
 	RollingDirection: Vector3,
 	PositionAxis: Vector3,
@@ -79,7 +77,7 @@ export type WheelData = {
 	FreeLength: number,
 	MinLength: number,
 	MaxLength: number,
-	GroundCheckHeight: number,
+	WheelRadius: number,
 	Stiffness: number,
 	Damping: number,
 	MaxForce: number,
