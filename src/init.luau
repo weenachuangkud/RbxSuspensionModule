@@ -176,6 +176,17 @@ function Suspension.UpdateWheel(WheelsID: number, Selector: WheelSelector, Confi
 	return true
 end
 
+function Suspension.SetDebugEnabled(Enabled: boolean): ()
+	for _, Collection: CollectionData in Collections do
+		for _, Wheel: WheelData in Collection.Wheels do
+			Wheels.SetDebugEnabled(Wheel, Enabled)
+			if Enabled then
+				Wheels.UpdateDebug(Wheel)
+			end
+		end
+	end
+end
+
 function Suspension.SetWheelEnabled(WheelsID: number, Selector: WheelSelector, Enabled: boolean): boolean
 	local Data: CollectionData = GetCollection(WheelsID)
 	local Target: WheelData? = ResolveWheel(Data, Selector)
