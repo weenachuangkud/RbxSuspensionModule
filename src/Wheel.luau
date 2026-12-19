@@ -63,7 +63,13 @@ function Wheel.Create(Data, Key, Config)
 	Data.Attachments[Index] = Config.Attachment
 	Data.VectorForces[Index] = Config.VectorForce
 	Data.Models[Index] = Config.Model
-	Data.RaycastParams[Index] = Config.RaycastParams or RaycastParams.new()
+	local Params = Config.RaycastParams
+	if not Params then
+		Params = RaycastParams.new()
+		Params.FilterType = Enum.RaycastFilterType.Exclude
+		Params.FilterDescendantsInstances = { Data.Chassis }
+	end
+	Data.RaycastParams[Index] = Params
 	Data.Directions[Index] = Direction.Magnitude > 0 and Direction.Unit or Vector3.new(0, -1, 0)
 	Data.FreeLengths[Index] = FreeLength
 	Data.MinLengths[Index] = MinLength
@@ -89,6 +95,11 @@ function Wheel.Delete(Data, Selector)
 		return false
 	end
 
+	local VectorForce = Data.VectorForces[Index]
+	if VectorForce.Parent then
+		VectorForce.Force = Vector3.zero
+	end
+
 	Utils.RemoveIndex(Data, Index)
 	return true
 end
@@ -106,7 +117,8 @@ function Wheel.UpdateConfig(Data, Selector, Config)
 			Data.Dampings[Index] = math.max(Value, 0)
 		elseif Key == "FreeLength" then
 			Data.FreeLengths[Index] = math.max(Value, 0)
-			Data.MaxLengths[Index] = math.min(Data.MaxLengths[Index], Data.FreeLengths[Index])
+			Data.MinLengths[Index] = math.min(Data.MinLengths[Index], Data.FreeLengths[Index])
+			Data.MaxLengths[Index] = math.clamp(Data.MaxLengths[Index], Data.MinLengths[Index], Data.FreeLengths[Index])
 		elseif Key == "MinLength" then
 			Data.MinLengths[Index] = math.clamp(Value, 0, Data.FreeLengths[Index])
 		elseif Key == "MaxLength" then
@@ -124,6 +136,7 @@ function Wheel.UpdateConfig(Data, Selector, Config)
 		end
 	end
 
+	WheelAnimator.UpdateConfig(Data, Index, Config)
 	return true
 end
 
