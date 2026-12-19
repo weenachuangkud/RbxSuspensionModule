@@ -96,6 +96,38 @@ Read state through Suspension.Wheels[WheelsID][Selector]. The collection exposes
 
 Numeric selectors mean the wheel's current dense storage index. Deleting a wheel uses swap-removal, so indices can change. String keys remain stable. The collection stores one ordered array of wheel data records. A numeric selector accesses the current array index, while a string selector searches the record keys. No parallel key/index lookup arrays are stored.
 
+## Vehicle weight points (prototype)
+
+Use Attachments as editable locations for additional vehicle mass. The framework creates invisible, non-collidable ballast parts at those locations and welds them to the chassis assembly.
+
+```lua
+local WeightPointsID = Suspension.VehiclePhysics.CreateWeightPoints(Chassis, {
+    FrontLeft = {
+        Attachment = Chassis.WeightPoints.FrontLeft,
+        Mass = 100,
+    },
+
+    FrontRight = {
+        Attachment = Chassis.WeightPoints.FrontRight,
+        Mass = 100,
+    },
+
+    Rear = {
+        Attachment = Chassis.WeightPoints.Rear,
+        Mass = 300,
+    },
+})
+
+-- Remove the added mass when it is no longer needed.
+Suspension.VehiclePhysics.DeleteWeightPoints(WeightPointsID)
+```
+
+Each point adds its configured mass to the existing Roblox assembly mass. It does not replace or override the mass of the chassis or its other parts. The position of each ballast contributes to the assembly's center of mass and inertia, so separate front/rear or left/right points can shift the balance.
+
+The Attachment is a placement marker; it does not add mass by itself. The generated ballast parts are invisible, non-collidable, non-touchable, and non-queryable. Keep the weight-point Attachments positioned where the corresponding mass should be concentrated.
+
+This is an additive mass prototype, not a complete custom-weight override. It does not yet provide a target total vehicle mass or automatically calculate a requested front/rear percentage.
+
 ## Wheel configuration
 
 | Property | Default | Description |
