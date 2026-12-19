@@ -66,7 +66,7 @@ export type DebugData = {
 	WheelRadiusRay: CylinderHandleAdornment,
 	SuspensionRay: CylinderHandleAdornment,
 	OriginAdornment: SphereHandleAdornment,
-	SuspensionEndAdornment: SphereHandleAdornment,
+	WheelCenterAdornment: SphereHandleAdornment,
 	HitAdornment: SphereHandleAdornment,
 	Origin: Vector3,
 	Direction: Vector3,
