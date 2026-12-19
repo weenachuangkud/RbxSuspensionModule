@@ -1,13 +1,9 @@
 local RunService = game:GetService("RunService")
 local Wheels = require(script.Parent.Wheels)
+local TypeDef = require(script.Parent.TypeDef)
 
-type WheelData = Wheels.WheelData
-
-type CollectionData = {
-	Chassis: BasePart,
-	Wheels: {WheelData},
-	Count: number,
-}
+type WheelData = TypeDef.WheelData
+type CollectionData = TypeDef.CollectionData
 
 local Simulation = {}
 
