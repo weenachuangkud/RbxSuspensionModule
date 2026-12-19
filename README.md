@@ -19,7 +19,7 @@ local WheelsID = Suspension.CreateWheels({
             Attachment = Vehicle.Wheels.LeftFront.SuspensionAttachment,
             VectorForce = Vehicle.Wheels.LeftFront.VectorForce,
             Motor = Vehicle.Wheels.LeftFront.Motor,
-            Radius = 1.25,
+            WheelRadius = 1.25,
             FreeLength = 2,
             Stiffness = 4000,
             Damping = 600,
@@ -29,7 +29,7 @@ local WheelsID = Suspension.CreateWheels({
             Attachment = Vehicle.Wheels.RightFront.SuspensionAttachment,
             VectorForce = Vehicle.Wheels.RightFront.VectorForce,
             Motor = Vehicle.Wheels.RightFront.Motor,
-            Radius = 1.25,
+            WheelRadius = 1.25,
             FreeLength = 2,
             Stiffness = 4000,
             Damping = 600,
@@ -135,12 +135,12 @@ This is an additive mass prototype, not a complete custom-weight override. It do
 | Attachment | Required | Force point and ray origin. |
 | VectorForce | Required | Applies suspension force to the chassis. |
 | Motor | nil | Optional Motor6D for visual animation. |
-| Radius | 1 | Wheel radius used for visual rotation. |
+| WheelRadius | 1 | Physical wheel radius. Extends the ground ray and is subtracted from the hit distance; also controls visual rolling speed. |
 | Direction | (0, -1, 0) | Ray direction in chassis-local space. |
 | FreeLength | 2 | Full suspension extension. |
 | MinLength | 0 | Minimum suspension length. |
 | MaxLength | FreeLength | Maximum suspension length. |
-| GroundCheckHeight | 0.1 | Extra ray length before suspension travel. |
+
 | Stiffness | 4000 | Spring stiffness. |
 | Damping | 600 | Damping coefficient. |
 | MaxForce | math.huge | Maximum suspension force. |
@@ -151,7 +151,7 @@ If custom RaycastParams are supplied, configure them to exclude the vehicle. The
 
 ## Wheel animation
 
-When a Motor6D is supplied, WheelAnimator rotates it using Motor6D.Transform. Optional animation settings:
+When a Motor6D is supplied, WheelAnimator rotates it using Motor6D.Transform and the wheel's WheelRadius. Optional animation settings:
 
 - RotationAxis (default local X)
 - RollingDirection (default local -Z)
