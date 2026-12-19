@@ -539,6 +539,7 @@ local function ApplyCollectionSideGrip(Data: CollectionData)
 
 					FrictionForce = SideDirection * SideForce
 				end
+			end
 		end
 
 		if Wheel.VectorForce.Parent then
@@ -552,7 +553,7 @@ function Wheels.UpdateCollections(DeltaTime: number)
 		local Chassis = Collection.Chassis
 		if Chassis and Chassis.Parent then
 			Wheels.UpdateAll(Collection.Wheels, DeltaTime)
-			ApplyCollectionSideGrip(Collection, DeltaTime)
+			ApplyCollectionSideGrip(Collection)
 		end
 	end
 end
