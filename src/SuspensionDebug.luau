@@ -85,7 +85,9 @@ function SuspensionDebug.Update(Data: WheelData, Origin: Vector3?, End: Vector3?
 		else Color3.fromRGB(235, 65, 65)
 
 	Debug.OriginAdornment.CFrame = CFrame.new(Debug.Origin)
-	Debug.HitAdornment.CFrame = CFrame.new(Debug.End)
+	Debug.HitAdornment.CFrame = CFrame.new(
+		if Data.GroundResult then Data.GroundResult.Position else Debug.End
+	)
 	Debug.HitAdornment.Transparency = if Data.GroundResult then 0 else 1
 end
 
