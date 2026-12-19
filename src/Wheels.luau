@@ -7,6 +7,7 @@ type CollectionConfig = TypeDef.CollectionConfig
 type CollectionData = TypeDef.CollectionData
 type WheelSelector = TypeDef.WheelSelector
 type WheelData = TypeDef.WheelData
+type FrictionConfig = TypeDef.FrictionConfig
 type WheelReadData = TypeDef.WheelReadData
 type WheelConfigMap = TypeDef.WheelConfigMap
 type AnimatorData = TypeDef.AnimatorData
