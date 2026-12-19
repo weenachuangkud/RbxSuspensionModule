@@ -154,8 +154,8 @@ If custom RaycastParams are supplied, configure them to exclude the vehicle. The
 
 Debug visualization is optional and independent of wheel physics. It displays the combined ground-check path as two separate segments:
 
-- **Red/green:** the suspension MaxLength distance, starting at the ray origin. It is red when no ground is detected and green when a hit is detected.
-- **Blue:** the WheelRadius extension, starting at the end of MaxLength and extending the cast by WheelRadius.
+- **Blue:** the suspension MaxLength distance, starting at the ray origin.
+- **Green:** the WheelRadius extension, starting at the end of MaxLength and extending the cast by WheelRadius.
 - **Orange marker:** the ray origin.
 - **Blue marker:** the boundary between the suspension and WheelRadius segments.
 - **Green marker:** the actual Raycast hit position.
