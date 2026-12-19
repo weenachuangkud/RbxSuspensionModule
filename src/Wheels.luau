@@ -104,10 +104,6 @@ local function Step(Data: WheelData)
 		return
 	end
 
-	if Data.DebugEnabled then
-		Wheels.UpdateDebug(Data)
-	end
-
 	local Attachment: Attachment = Data.Attachment
 	local VectorForce: VectorForce = Data.VectorForce
 
@@ -355,6 +351,7 @@ function Wheels.Read(Data: WheelData): WheelReadData
 		Force = Data.Force,
 		GroundResult = Data.GroundResult,
 		Enabled = Data.Enabled,
+		DebugEnabled = Data.DebugEnabled,
 	})
 end
 
