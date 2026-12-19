@@ -54,7 +54,7 @@ function Wheels.Create(Chassis: BasePart, Config: WheelConfig, Key: string | num
 		MaxForce = math.max(Config.MaxForce or math.huge, 0),
 		Enabled = Config.Enabled ~= false,
 		DebugEnabled = false,
-		FrictionEnabled = Config.Friction ~= nil and Config.Friction.Enabled ~= false,
+		FrictionEnabled = not (Config.Friction and Config.Friction.Enabled == false),
 		SideGrip = math.max(Config.Friction and Config.Friction.SideGrip or 1, 0),
 		SideStiffness = math.max(Config.Friction and Config.Friction.SideStiffness or 1000, 0),
 		FrictionAttachment = nil,
