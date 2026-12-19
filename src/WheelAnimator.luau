@@ -25,11 +25,11 @@ local function GetConfig(Config, Existing)
 	}
 end
 
-function WheelAnimator.Create(Wheel, Config)
-	Wheel.Animator = GetConfig(Config)
+function WheelAnimator.Create(Data, Config)
+	Data.Animator = GetConfig(Config)
 end
 
-function WheelAnimator.UpdateConfig(Wheel, Config)
+function WheelAnimator.UpdateConfig(Data, Config)
 	local HasConfig = Config.Motor ~= nil
 		or Config.Radius ~= nil
 		or Config.RotationAxis ~= nil
@@ -44,30 +44,30 @@ function WheelAnimator.UpdateConfig(Wheel, Config)
 		return
 	end
 
-	local Existing = Wheel.Animator
+	local Existing = Data.Animator
 	if Existing and Config.Motor and Existing.Motor ~= Config.Motor and Existing.Motor.Parent then
 		Existing.Motor.Transform = Existing.BaseTransform
 	end
 
 	local Animator = GetConfig(Config, Existing)
-	Wheel.Animator = Animator
+	Data.Animator = Animator
 
 	if Animator and not Animator.Enabled and Animator.Motor.Parent then
 		Animator.Motor.Transform = Animator.BaseTransform
 	end
 end
 
-function WheelAnimator.Reset(Wheel)
-	local Animator = Wheel.Animator
+function WheelAnimator.Reset(Data)
+	local Animator = Data.Animator
 	if Animator and Animator.Motor.Parent then
 		Animator.Motor.Transform = Animator.BaseTransform
 	end
 end
 
-function WheelAnimator.Update(Wheel, DeltaTime)
-	local Animator = Wheel.Animator
-	local Attachment = Wheel.Attachment
-	local Chassis = Wheel.Chassis
+function WheelAnimator.Update(Data, DeltaTime)
+	local Animator = Data.Animator
+	local Attachment = Data.Attachment
+	local Chassis = Data.Chassis
 
 	if not Animator or not Animator.Enabled or not Attachment.Parent or not Chassis.Parent then
 		return
@@ -75,7 +75,7 @@ function WheelAnimator.Update(Wheel, DeltaTime)
 
 	local Motor = Animator.Motor
 	if not Motor.Parent then
-		Wheel.Animator = nil
+		Data.Animator = nil
 		return
 	end
 
@@ -85,7 +85,7 @@ function WheelAnimator.Update(Wheel, DeltaTime)
 
 	Animator.Rotation += (LinearSpeed / Animator.Radius) * DeltaTime
 
-	local Position = CFrame.new(Animator.PositionAxis * Wheel.Compression)
+	local Position = CFrame.new(Animator.PositionAxis * Data.Compression)
 	local Rotation = CFrame.fromAxisAngle(Animator.RotationAxis, Animator.Rotation)
 	Motor.Transform = Animator.BaseTransform
 		* Animator.PositionOffset
