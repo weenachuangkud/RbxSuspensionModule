@@ -355,27 +355,13 @@ function Wheels.CreateWheels(Config: CollectionConfig): number
 	assert(type(Config.Wheels) == "table", "Config.Wheels must be a table")
 
 	local FrictionConfig = Config.Friction
-	local FrictionAttachment = Instance.new("Attachment")
-	FrictionAttachment.Name = "SideGripAttachment"
-	FrictionAttachment.Parent = Config.Chassis
-
-	local FrictionVectorForce = Instance.new("VectorForce")
-	FrictionVectorForce.Name = "SideGripForce"
-	FrictionVectorForce.Attachment0 = FrictionAttachment
-	FrictionVectorForce.RelativeTo = Enum.ActuatorRelativeTo.World
-	FrictionVectorForce.ApplyAtCenterOfMass = true
-	FrictionVectorForce.Enabled = not (FrictionConfig and FrictionConfig.Enabled == false)
-	FrictionVectorForce.Parent = Config.Chassis
-
 	local Data: CollectionData = {
 		Chassis = Config.Chassis,
 		Wheels = {},
 		Count = 0,
 		FrictionEnabled = not (FrictionConfig and FrictionConfig.Enabled == false),
 		SideGrip = math.max(FrictionConfig and FrictionConfig.SideGrip or 1, 0),
-		SideStiffness = math.max(FrictionConfig and FrictionConfig.SideStiffness or 1000, 0),
-		FrictionAttachment = FrictionAttachment,
-		FrictionVectorForce = FrictionVectorForce,
+		SideStiffness = math.clamp(FrictionConfig and FrictionConfig.SideStiffness or 0.5, 0, 1),
 	}
 
 	local Keys: {WheelSelector} = {}
@@ -410,8 +396,6 @@ function Wheels.DeleteWheels(WheelsID: number): boolean
 	for Index = Data.Count, 1, -1 do
 		RemoveWheel(Data, Index)
 	end
-	Data.FrictionVectorForce:Destroy()
-	Data.FrictionAttachment:Destroy()
 	Collections[WheelsID] = nil
 	return true
 end
@@ -426,10 +410,7 @@ function Wheels.UpdateFriction(WheelsID: number, Config: FrictionConfig)
 		Data.SideGrip = math.max(Config.SideGrip, 0)
 	end
 	if Config.SideStiffness ~= nil then
-		Data.SideStiffness = math.max(Config.SideStiffness, 0)
-	end
-	if not Data.FrictionEnabled then
-		Data.FrictionVectorForce.Force = Vector3.zero
+		Data.SideStiffness = math.clamp(Config.SideStiffness, 0, 1)
 	end
 end
 
@@ -513,43 +494,76 @@ function Wheels.GetViews()
 	})
 end
 
-local function ApplyCollectionSideGrip(Data: CollectionData)
-	local ForceObject = Data.FrictionVectorForce
-	local Chassis = Data.Chassis
-	if not Data.FrictionEnabled or not ForceObject.Parent then
-		ForceObject.Force = Vector3.zero
+local function ApplyCollectionSideGrip(Data: CollectionData, DeltaTime: number)
+	if not Data.FrictionEnabled or DeltaTime <= 0 then
 		return
 	end
 
+	local Chassis = Data.Chassis
 	local TotalNormalLoad = 0
-	local NormalSum = Vector3.zero
+
 	for _, Wheel in Data.Wheels do
 		local Result = Wheel.GroundResult
 		if Wheel.Enabled and Wheel.IsGrounded and Result then
-			local NormalLoad = math.max(Wheel.Force:Dot(Result.Normal), 0)
-			TotalNormalLoad += NormalLoad
-			NormalSum += Result.Normal * NormalLoad
+			TotalNormalLoad += math.max(Wheel.Force:Dot(Result.Normal), 0)
 		end
 	end
 
-	if TotalNormalLoad <= 0 or NormalSum.Magnitude < 0.001 then
-		ForceObject.Force = Vector3.zero
+	if TotalNormalLoad <= 0 then
 		return
 	end
 
-	local GroundNormal = NormalSum.Unit
-	local SideDirection = Chassis.CFrame.RightVector
-	SideDirection -= GroundNormal * SideDirection:Dot(GroundNormal)
-	if SideDirection.Magnitude < 0.001 then
-		ForceObject.Force = Vector3.zero
+	local AssemblyMass = Chassis.AssemblyMass
+	if AssemblyMass <= 0 then
 		return
 	end
-	SideDirection = SideDirection.Unit
 
-	local SideVelocity = Chassis.AssemblyLinearVelocity:Dot(SideDirection)
-	local MaximumForce = Data.SideGrip * TotalNormalLoad
-	local SideForce = math.clamp(-SideVelocity * Data.SideStiffness, -MaximumForce, MaximumForce)
-	ForceObject.Force = SideDirection * SideForce
+	-- Calculate every impulse from the same pre-impulse assembly velocities.
+	local Impulses = {}
+
+	for _, Wheel in Data.Wheels do
+		local Result = Wheel.GroundResult
+		if Wheel.Enabled and Wheel.IsGrounded and Result then
+			local Load = math.max(Wheel.Force:Dot(Result.Normal), 0)
+			if Load > 0 then
+				local Normal = Result.Normal
+				local SideDirection = Wheel.Attachment.WorldCFrame.RightVector
+				SideDirection -= Normal * SideDirection:Dot(Normal)
+
+				if SideDirection.Magnitude >= 0.001 then
+					SideDirection = SideDirection.Unit
+
+					local Velocity = Chassis:GetVelocityAtPosition(Result.Position)
+					local SideVelocity = Velocity:Dot(SideDirection)
+					local WheelMass = AssemblyMass * (Load / TotalNormalLoad)
+
+					local DesiredImpulse = -SideVelocity * WheelMass * Data.SideStiffness
+					local MaximumImpulse = Data.SideGrip * Load * DeltaTime
+					local SideImpulse = math.clamp(
+						DesiredImpulse,
+						-MaximumImpulse,
+						MaximumImpulse
+					)
+
+					if SideImpulse ~= 0 then
+						Impulses[#Impulses + 1] = {
+							Direction = SideDirection,
+							Impulse = SideImpulse,
+							Position = Result.Position,
+						}
+					end
+				end
+			end
+		end
+	end
+
+	-- Apply only after all contact velocities have been sampled.
+	for _, Data in Impulses do
+		Chassis:ApplyImpulseAtPosition(
+			Data.Direction * Data.Impulse,
+			Data.Position
+		)
+	end
 end
 
 function Wheels.UpdateCollections(DeltaTime: number)
@@ -557,7 +571,7 @@ function Wheels.UpdateCollections(DeltaTime: number)
 		local Chassis = Collection.Chassis
 		if Chassis and Chassis.Parent then
 			Wheels.UpdateAll(Collection.Wheels, DeltaTime)
-			ApplyCollectionSideGrip(Collection)
+			ApplyCollectionSideGrip(Collection, DeltaTime)
 		end
 	end
 end
@@ -569,7 +583,6 @@ function Wheels.ClearForces()
 				Wheel.VectorForce.Force = Vector3.zero
 			end
 		end
-		Collection.FrictionVectorForce.Force = Vector3.zero
 	end
 end
 

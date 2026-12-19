@@ -117,8 +117,6 @@ export type CollectionData = {
 	FrictionEnabled: boolean,
 	SideGrip: number,
 	SideStiffness: number,
-	FrictionAttachment: Attachment,
-	FrictionVectorForce: VectorForce,
 }
 
 return {}
