@@ -52,6 +52,16 @@ function Wheels.Create(Chassis, Config, Key)
 	return Data
 end
 
+function Wheels.CreateAll(Chassis, Configs, Keys)
+	local Data = table.create(#Keys)
+
+	for _, Key in Keys do
+		Data[#Data + 1] = Wheels.Create(Chassis, Configs[Key], Key)
+	end
+
+	return Data
+end
+
 local function Step(Data)
 	if Data.Destroyed then
 		return
@@ -126,6 +136,12 @@ function Wheels.Update(Data, DeltaTime)
 
 	Step(Data)
 	WheelAnimator.Update(Data, DeltaTime)
+end
+
+function Wheels.UpdateAll(WheelData, DeltaTime)
+	for _, Data in WheelData do
+		Wheels.Update(Data, DeltaTime)
+	end
 end
 
 function Wheels.UpdateConfig(Data, Config)
