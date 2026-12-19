@@ -1,8 +1,5 @@
 local RunService = game:GetService("RunService")
 
-local Wheel = require(script.Parent.Wheel)
-local WheelAnimator = require(script.Parent.WheelAnimator)
-
 local Simulation = {}
 
 local Collections = {}
@@ -16,16 +13,8 @@ local function Update(DeltaTime)
 			continue
 		end
 
-		for Index = 1, Data.Count do
-			Wheel.Step(Data, Index)
-			WheelAnimator.Update(
-				Data,
-				Index,
-				Chassis,
-				Data.Attachments[Index],
-				Data.Compressions[Index],
-				DeltaTime
-			)
+		for _, Wheel in Data.Wheels do
+			Wheel:Update(DeltaTime)
 		end
 	end
 end
@@ -59,10 +48,9 @@ function Simulation.Stop()
 	end
 
 	for _, Data in Collections do
-		for Index = 1, Data.Count do
-			local VectorForce = Data.VectorForces[Index]
-			if VectorForce.Parent then
-				VectorForce.Force = Vector3.zero
+		for _, Wheel in Data.Wheels do
+			if Wheel.VectorForce.Parent then
+				Wheel.VectorForce.Force = Vector3.zero
 			end
 		end
 	end
