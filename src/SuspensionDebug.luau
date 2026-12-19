@@ -59,8 +59,8 @@ function SuspensionDebug.SetEnabled(Data: WheelData, Enabled: boolean)
 
 	local Debug: DebugData = {
 		Folder = Folder,
-		WheelRadiusRay = CreateRay("WheelRadiusRay", Folder, Color3.fromRGB(70, 150, 255)),
-		SuspensionRay = CreateRay("SuspensionRay", Folder, Color3.fromRGB(235, 65, 65)),
+		SuspensionRay = CreateRay("SuspensionRay", Folder, Color3.fromRGB(70, 150, 255)),
+		WheelRadiusRay = CreateRay("WheelRadiusRay", Folder, Color3.fromRGB(50, 220, 100)),
 		OriginAdornment = CreateSphere("GroundCheckOrigin", Folder, Color3.fromRGB(255, 170, 0)),
 		SuspensionEndAdornment = CreateSphere("SuspensionEnd", Folder, Color3.fromRGB(70, 150, 255)),
 		HitAdornment = CreateSphere("GroundCheckHit", Folder, Color3.fromRGB(50, 220, 100)),
@@ -98,8 +98,7 @@ function SuspensionDebug.Update(Data: WheelData, Origin: Vector3?, Direction: Ve
 		if Data.GroundResult then Data.GroundResult.Position else CastEnd
 	)
 	Debug.HitAdornment.Transparency = if Data.GroundResult then 0 else 1
-	Debug.SuspensionRay.Color3 = if Data.GroundResult then Color3.fromRGB(50, 220, 100)
-		else Color3.fromRGB(235, 65, 65)
+	Debug.SuspensionRay.Color3 = Color3.fromRGB(70, 150, 255)
 end
 
 return SuspensionDebug
