@@ -1,16 +1,46 @@
 local Wheel = require(script.Wheel)
 local Simulation = require(script.Simulation)
-local ParallelSimulation = require(script.ParallelSimulation)
 
 local Suspension = {}
 
 local Collections = {}
 local NextWheelsID = 0
+local ActiveMode = nil
 
 local function GetCollection(WheelsID)
 	local Data = Collections[WheelsID]
 	assert(Data, "Invalid WheelsID")
 	return Data
+end
+
+function Suspension.Init()
+	if ActiveMode == "Serial" then
+		return false
+	end
+
+	assert(ActiveMode == nil, "Suspension is already initialized in another simulation mode")
+
+	Simulation.Start()
+	ActiveMode = "Serial"
+	return true
+end
+
+function Suspension.InitParallel(NumWorkers)
+	assert(type(NumWorkers) == "number" and NumWorkers >= 1 and NumWorkers % 1 == 0,
+		"NumWorkers must be a positive integer")
+	assert(ActiveMode == nil, "Call Suspension.DeInit() before changing simulation modes")
+
+	error("Parallel simulation is not implemented yet; use Suspension.Init() for serial simulation", 2)
+end
+
+function Suspension.DeInit()
+	if not ActiveMode then
+		return false
+	end
+
+	Simulation.Stop()
+	ActiveMode = nil
+	return true
 end
 
 function Suspension.CreateWheels(Config)
@@ -19,14 +49,7 @@ function Suspension.CreateWheels(Config)
 
 	local WheelsID = NextWheelsID
 	Collections[WheelsID] = Data
-
-	if Config.SimulationMode == "Parallel" then
-		ParallelSimulation.Register(WheelsID, Data)
-		ParallelSimulation.Start()
-	else
-		Simulation.Register(WheelsID, Data)
-		Simulation.Start()
-	end
+	Simulation.Register(WheelsID, Data)
 
 	return WheelsID
 end
@@ -43,7 +66,6 @@ function Suspension.DeleteWheels(WheelsID)
 	end
 
 	Simulation.Unregister(WheelsID)
-	ParallelSimulation.Unregister(WheelsID)
 	Collections[WheelsID] = nil
 	return true
 end
