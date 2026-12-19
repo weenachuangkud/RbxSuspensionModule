@@ -1,4 +1,4 @@
-local Wheel = require(script.Wheel)
+local Wheels = require(script.Wheels)
 local Simulation = require(script.Simulation)
 
 local Suspension = {}
@@ -22,14 +22,9 @@ local function ResolveWheel(Data, Selector)
 	end
 
 	if type(Selector) == "string" then
-		local Target = Data.KeyToWheel[Selector]
-		if not Target then
-			return nil
-		end
-
-		for Index, Current in Data.Wheels do
-			if Current == Target then
-				return Target, Index
+		for Index, WheelData in Data.Wheels do
+			if WheelData.Key == Selector then
+				return WheelData, Index
 			end
 		end
 	end
@@ -42,16 +37,14 @@ local function AddWheel(Data, Key, Config)
 		"Wheel key must be a string or integer")
 
 	if type(Key) == "string" then
-		assert(Data.KeyToWheel[Key] == nil, "A wheel with this key already exists")
+		for _, WheelData in Data.Wheels do
+			assert(WheelData.Key ~= Key, "A wheel with this key already exists")
+		end
 	end
 
-	local NewWheel = Wheel.new(Data.Chassis, Config, Key)
+	local NewWheel = Wheels.Create(Data.Chassis, Config, Key)
 	Data.Wheels[#Data.Wheels + 1] = NewWheel
 	Data.Count += 1
-
-	if type(Key) == "string" then
-		Data.KeyToWheel[Key] = NewWheel
-	end
 
 	return Data.Count
 end
@@ -62,7 +55,7 @@ local function RemoveWheel(Data, Index)
 		return false
 	end
 
-	Target:Destroy()
+	Wheels.Destroy(Target)
 
 	local LastIndex = Data.Count
 	if Index ~= LastIndex then
@@ -73,9 +66,6 @@ local function RemoveWheel(Data, Index)
 	Data.Wheels[LastIndex] = nil
 	Data.Count -= 1
 
-	if type(Target.Key) == "string" then
-		Data.KeyToWheel[Target.Key] = nil
-	end
 
 	return true
 end
@@ -118,7 +108,6 @@ function Suspension.CreateWheels(Config)
 	local Data = {
 		Chassis = Config.Chassis,
 		Wheels = {},
-		KeyToWheel = {},
 		Count = 0,
 	}
 
@@ -178,7 +167,7 @@ function Suspension.UpdateWheel(WheelsID, Selector, Config)
 		return false
 	end
 
-	Target:UpdateConfig(Config)
+	Wheels.UpdateConfig(Target, Config)
 	return true
 end
 
@@ -189,7 +178,7 @@ function Suspension.SetWheelEnabled(WheelsID, Selector, Enabled)
 		return false
 	end
 
-	Target:SetEnabled(Enabled)
+	Wheels.SetEnabled(Target, Enabled)
 	return true
 end
 
@@ -207,7 +196,7 @@ local WheelViews = setmetatable({}, {
 				end
 
 				local Target = ResolveWheel(Data, Selector)
-				return Target and Target:Read() or nil
+				return Target and Wheels.Read(Target) or nil
 			end,
 			__newindex = function()
 				error("Suspension wheel views are read-only", 2)
