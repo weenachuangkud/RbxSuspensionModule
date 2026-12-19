@@ -98,14 +98,14 @@ function Wheels.CreateAll(Chassis: BasePart, Configs: WheelConfigMap, Keys: {str
 	return Data
 end
 
-local function ResetGroundState(Data: WheelData, ClearForce: boolean)
+local function ResetGroundState(Data: WheelData)
 	Data.IsGrounded = false
 	Data.Compression = 0
 	Data.Length = Data.FreeLength
 	Data.Force = Vector3.zero
 	Data.GroundResult = nil
 
-	if ClearForce and Data.VectorForce.Parent then
+	if Data.VectorForce.Parent then
 		Data.VectorForce.Force = Vector3.zero
 	end
 
@@ -155,7 +155,7 @@ local function Step(Data: WheelData)
 	local VectorForce = Data.VectorForce
 
 	if not Data.Enabled or not Attachment.Parent or not VectorForce.Parent or not Data.Chassis.Parent then
-		ResetGroundState(Data, true)
+		ResetGroundState(Data)
 		return
 	end
 
@@ -283,7 +283,6 @@ function Wheels.Destroy(Data: WheelData)
 	WheelAnimator.Reset(Data)
 	Data.Destroyed = true
 end
-
 
 -- Collection management is kept here so the public entry point stays thin.
 local Collections: {[number]: CollectionData} = {}
