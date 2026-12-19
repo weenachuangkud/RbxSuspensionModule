@@ -60,6 +60,7 @@ export type WheelReadData = {
 	Force: Vector3,
 	GroundResult: RaycastResult?,
 	Enabled: boolean,
+	DebugEnabled: boolean,
 }
 
 export type WheelData = {
