@@ -102,7 +102,7 @@ Numeric selectors mean the wheel's current dense storage index. Deleting a wheel
 
 Use Attachments as editable locations for additional vehicle mass. The framework creates invisible, non-collidable ballast parts at those locations and welds them to the chassis assembly.
 
-```lua
+~~~lua
 local WeightPointsID = Suspension.VehiclePhysics.CreateWeightPoints(Chassis, {
     FrontLeft = {
         Attachment = Chassis.WeightPoints.FrontLeft,
@@ -122,7 +122,7 @@ local WeightPointsID = Suspension.VehiclePhysics.CreateWeightPoints(Chassis, {
 
 -- Remove the added mass when it is no longer needed.
 Suspension.VehiclePhysics.DeleteWeightPoints(WeightPointsID)
-```
+~~~
 
 Each point adds its configured mass to the existing Roblox assembly mass. It does not replace or override the mass of the chassis or its other parts. The position of each ballast contributes to the assembly's center of mass and inertia, so separate front/rear or left/right points can shift the balance.
 
@@ -152,7 +152,15 @@ If custom RaycastParams are supplied, configure them to exclude the vehicle. The
 
 ## Suspension debug visualization
 
-Debug visualization is optional and independent of wheel physics. It displays the ground-check ray, its origin, and whether the cast detected ground.
+Debug visualization is optional and independent of wheel physics. It displays the combined ground-check path as two separate segments:
+
+- **Blue:** the WheelRadius distance, from the ray origin to the end of the wheel-radius offset.
+- **Red/green:** the suspension MaxLength distance, starting where the WheelRadius segment ends. It is red when no ground is detected and green when a hit is detected.
+- **Orange marker:** the ray origin.
+- **Blue marker:** the boundary between the WheelRadius and suspension segments.
+- **Green marker:** the actual Raycast hit position.
+
+The two segments represent one Raycast, not two separate casts. Their combined length is WheelRadius + MaxLength.
 
 ~~~lua
 -- Enable debug visualization for every wheel.
