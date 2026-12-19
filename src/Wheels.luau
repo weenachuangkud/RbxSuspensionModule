@@ -49,6 +49,7 @@ function Wheels.Create(Chassis: BasePart, Config: WheelConfig, Key: string | num
 		Damping = math.max(Config.Damping or 600, 0),
 		MaxForce = math.max(Config.MaxForce or math.huge, 0),
 		Enabled = Config.Enabled ~= false,
+		DebugEnabled = false,
 
 		IsGrounded = false,
 		Compression = 0,
@@ -103,6 +104,10 @@ local function Step(Data: WheelData)
 		return
 	end
 
+	if Data.DebugEnabled then
+		Wheels.UpdateDebug(Data)
+	end
+
 	local Attachment: Attachment = Data.Attachment
 	local VectorForce: VectorForce = Data.VectorForce
 
@@ -115,6 +120,7 @@ local function Step(Data: WheelData)
 		Data.Length = Data.FreeLength
 		Data.Force = Vector3.zero
 		Data.GroundResult = nil
+		Wheels.UpdateDebug(Data)
 		return
 	end
 
@@ -171,6 +177,8 @@ local function Step(Data: WheelData)
 end
 
 function Wheels.SetDebugEnabled(Data: WheelData, Enabled: boolean)
+	Data.DebugEnabled = Enabled
+
 	if not Enabled then
 		if Data.DebugFolder then
 			Data.DebugFolder:Destroy()
