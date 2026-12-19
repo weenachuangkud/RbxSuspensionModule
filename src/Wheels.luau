@@ -1,6 +1,6 @@
 local WheelAnimator = require(script.Parent.WheelAnimator)
 
-export type GroundDetectionMode = "Raycast" | "Spherecast" | "Blockcast"
+export type GroundDetectionMode = "Raycast" | "Shapecast"
 
 export type SpringConfig = {
 	FreeLength: number?,
