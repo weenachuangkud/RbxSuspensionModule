@@ -111,6 +111,7 @@ function Wheel.Delete(Data, Selector)
 	if VectorForce.Parent then
 		VectorForce.Force = Vector3.zero
 	end
+	WheelAnimator.Reset(Data, Index)
 
 	Utils.RemoveIndex(Data, Index)
 	return true
