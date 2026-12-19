@@ -1,5 +1,3 @@
-export type GroundDetectionMode = "Raycast" | "Shapecast"
-
 export type SpringConfig = {
 	FreeLength: number?,
 	MinLength: number?,
@@ -27,13 +25,6 @@ export type WheelConfig = SpringConfig & AnimatorConfig & {
 	WheelRadius: number?,
 	RaycastParams: RaycastParams?,
 	Enabled: boolean?,
-}
-
-export type GroundData = {
-	IsGrounded: boolean,
-	Compression: number,
-	Length: number,
-	GroundResult: RaycastResult?,
 }
 
 export type AnimatorData = {

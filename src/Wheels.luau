@@ -3,6 +3,9 @@ local SuspensionDebug = require(script.Parent.SuspensionDebug)
 local TypeDef = require(script.Parent.TypeDef)
 
 type WheelConfig = TypeDef.WheelConfig
+type CollectionConfig = TypeDef.CollectionConfig
+type CollectionData = TypeDef.CollectionData
+type WheelSelector = TypeDef.WheelSelector
 type WheelData = TypeDef.WheelData
 type WheelReadData = TypeDef.WheelReadData
 type WheelConfigMap = TypeDef.WheelConfigMap
@@ -95,76 +98,81 @@ function Wheels.CreateAll(Chassis: BasePart, Configs: WheelConfigMap, Keys: {str
 	return Data
 end
 
-local function Step(Data: WheelData)
-	if Data.Destroyed then
-		return
+local function ResetGroundState(Data: WheelData, ClearForce: boolean)
+	Data.IsGrounded = false
+	Data.Compression = 0
+	Data.Length = Data.FreeLength
+	Data.Force = Vector3.zero
+	Data.GroundResult = nil
+
+	if ClearForce and Data.VectorForce.Parent then
+		Data.VectorForce.Force = Vector3.zero
 	end
 
-	local Attachment: Attachment = Data.Attachment
-	local VectorForce: VectorForce = Data.VectorForce
+	SuspensionDebug.Update(Data)
+end
 
-	if not Data.Enabled or not Attachment.Parent or not VectorForce.Parent or not Data.Chassis.Parent then
-		if VectorForce.Parent then
-			VectorForce.Force = Vector3.zero
-		end
-		Data.IsGrounded = false
-		Data.Compression = 0
-		Data.Length = Data.FreeLength
-		Data.Force = Vector3.zero
-		Data.GroundResult = nil
-		SuspensionDebug.Update(Data)
-		return
-	end
+local function GetGroundResult(Data: WheelData, Direction: Vector3, Origin: Vector3): RaycastResult?
+	local CastDirection = Direction * (Data.MaxLength + Data.WheelRadius)
+	return workspace:Raycast(Origin, CastDirection, Data.RaycastParams)
+end
 
-	local Chassis: BasePart = Data.Chassis
-	local Direction: Vector3 = Chassis.CFrame:VectorToWorldSpace(Data.Direction).Unit
-	local Origin: Vector3 = Data.ForceAttachment.WorldPosition
-	local CastDirection: Vector3 = Direction * (Data.MaxLength + Data.WheelRadius)
-	local Result: RaycastResult? = workspace:Raycast(
-		Origin,
-		CastDirection,
-		Data.RaycastParams
-	)
-
-	Data.GroundResult = Result
-	SuspensionDebug.Update(Data, Origin, Direction)
-
-	if not Result then
-		Data.IsGrounded = false
-		Data.Compression = 0
-		Data.Length = Data.FreeLength
-		Data.Force = Vector3.zero
-		VectorForce.Force = Vector3.zero
-		SuspensionDebug.Update(Data)
-		return
-	end
-
-	local EffectiveLength: number = math.clamp(
+local function ApplySuspensionForce(Data: WheelData, Direction: Vector3, Result: RaycastResult)
+	local EffectiveLength = math.clamp(
 		Result.Distance - Data.WheelRadius,
 		Data.MinLength,
 		Data.MaxLength
 	)
-	local Compression: number = math.clamp(
+	local Compression = math.clamp(
 		Data.FreeLength - EffectiveLength,
 		0,
 		Data.FreeLength - Data.MinLength
 	)
 
-	local SuspensionUp: Vector3 = -Direction
-	local ForceOrigin: Vector3 = Data.ForceAttachment.WorldPosition
-	local PointVelocity: Vector3 = Chassis:GetVelocityAtPosition(ForceOrigin)
-	local SuspensionVelocity: number = PointVelocity:Dot(SuspensionUp)
-	local SpringForce: number = Compression * Data.Stiffness
-	local DampingForce: number = SuspensionVelocity * Data.Damping
-	local ForceMagnitude: number = math.clamp(SpringForce - DampingForce, 0, Data.MaxForce)
-	local Force: Vector3 = SuspensionUp * ForceMagnitude
+	local SuspensionUp = -Direction
+	local ForceOrigin = Data.ForceAttachment.WorldPosition
+	local PointVelocity = Data.Chassis:GetVelocityAtPosition(ForceOrigin)
+	local SuspensionVelocity = PointVelocity:Dot(SuspensionUp)
+	local SpringForce = Compression * Data.Stiffness
+	local DampingForce = SuspensionVelocity * Data.Damping
+	local ForceMagnitude = math.clamp(SpringForce - DampingForce, 0, Data.MaxForce)
+	local Force = SuspensionUp * ForceMagnitude
 
 	Data.IsGrounded = true
 	Data.Compression = Compression
 	Data.Length = EffectiveLength
 	Data.Force = Force
-	VectorForce.Force = Force
+	Data.VectorForce.Force = Force
 	SuspensionDebug.Update(Data)
+end
+
+local function Step(Data: WheelData)
+	if Data.Destroyed then
+		return
+	end
+
+	local Attachment = Data.Attachment
+	local VectorForce = Data.VectorForce
+
+	if not Data.Enabled or not Attachment.Parent or not VectorForce.Parent or not Data.Chassis.Parent then
+		ResetGroundState(Data, true)
+		return
+	end
+
+	local Chassis = Data.Chassis
+	local Direction = Chassis.CFrame:VectorToWorldSpace(Data.Direction).Unit
+	local Origin = Data.ForceAttachment.WorldPosition
+	local Result = GetGroundResult(Data, Direction, Origin)
+
+	Data.GroundResult = Result
+	SuspensionDebug.Update(Data, Origin, Direction)
+
+	if not Result then
+		ResetGroundState(Data, true)
+		return
+	end
+
+	ApplySuspensionForce(Data, Direction, Result)
 end
 
 function Wheels.SetDebugEnabled(Data: WheelData, Enabled: boolean)
@@ -274,6 +282,219 @@ function Wheels.Destroy(Data: WheelData)
 
 	WheelAnimator.Reset(Data)
 	Data.Destroyed = true
+end
+
+
+-- Collection management is kept here so the public entry point stays thin.
+local Collections: {[number]: CollectionData} = {}
+local NextWheelsID = 0
+local DebugEnabled = false
+
+local function GetCollection(WheelsID: number): CollectionData
+	local Data = Collections[WheelsID]
+	assert(Data, "Invalid WheelsID")
+	return Data
+end
+
+local function ResolveWheel(Data: CollectionData, Selector: WheelSelector): (WheelData?, number?)
+	-- Numeric selectors are array indices. String selectors are wheel keys.
+	if type(Selector) == "number" then
+		if Selector % 1 ~= 0 or Selector < 1 or Selector > Data.Count then
+			return nil, nil
+		end
+		return Data.Wheels[Selector], Selector
+	end
+
+	for Index, Wheel in Data.Wheels do
+		if Wheel.Key == Selector then
+			return Wheel, Index
+		end
+	end
+
+	return nil, nil
+end
+
+local function AddWheel(Data: CollectionData, Key: WheelSelector, Config: WheelConfig): number
+	assert(type(Key) == "string" or (type(Key) == "number" and Key % 1 == 0),
+		"Wheel key must be a string or integer")
+
+	if type(Key) == "string" then
+		for _, Wheel in Data.Wheels do
+			assert(Wheel.Key ~= Key, "A wheel with this key already exists")
+		end
+	end
+
+	local NewWheel = Wheels.Create(Data.Chassis, Config, Key)
+	if DebugEnabled then
+		Wheels.SetDebugEnabled(NewWheel, true)
+	end
+
+	Data.Wheels[#Data.Wheels + 1] = NewWheel
+	Data.Count += 1
+	return Data.Count
+end
+
+local function RemoveWheel(Data: CollectionData, Index: number): boolean
+	local Target = Data.Wheels[Index]
+	if not Target then
+		return false
+	end
+
+	Wheels.Destroy(Target)
+
+	local LastIndex = Data.Count
+	if Index ~= LastIndex then
+		Data.Wheels[Index] = Data.Wheels[LastIndex]
+	end
+
+	Data.Wheels[LastIndex] = nil
+	Data.Count -= 1
+	return true
+end
+
+function Wheels.CreateWheels(Config: CollectionConfig): number
+	assert(Config.Chassis and Config.Chassis:IsA("BasePart"), "Config.Chassis must be a BasePart")
+	assert(type(Config.Wheels) == "table", "Config.Wheels must be a table")
+
+	local Data: CollectionData = {
+		Chassis = Config.Chassis,
+		Wheels = {},
+		Count = 0,
+	}
+
+	local Keys: {WheelSelector} = {}
+	for Key in Config.Wheels do
+		Keys[#Keys + 1] = Key
+	end
+
+	table.sort(Keys, function(A, B)
+		if type(A) == type(B) then
+			return A < B
+		end
+		return type(A) == "number"
+	end)
+
+	Data.Wheels = Wheels.CreateAll(Data.Chassis, Config.Wheels, Keys)
+	Data.Count = #Data.Wheels
+
+	if DebugEnabled then
+		for _, Wheel in Data.Wheels do
+			Wheels.SetDebugEnabled(Wheel, true)
+		end
+	end
+
+	NextWheelsID += 1
+	local WheelsID = NextWheelsID
+	Collections[WheelsID] = Data
+	return WheelsID
+end
+
+function Wheels.DeleteWheels(WheelsID: number): boolean
+	local Data = GetCollection(WheelsID)
+	for Index = Data.Count, 1, -1 do
+		RemoveWheel(Data, Index)
+	end
+	Collections[WheelsID] = nil
+	return true
+end
+
+function Wheels.CreateWheel(WheelsID: number, Key: WheelSelector, Config: WheelConfig): number
+	return AddWheel(GetCollection(WheelsID), Key, Config)
+end
+
+function Wheels.DeleteWheel(WheelsID: number, Selector: WheelSelector): boolean
+	local Data = GetCollection(WheelsID)
+	local _, Index = ResolveWheel(Data, Selector)
+	if not Index then
+		return false
+	end
+	return RemoveWheel(Data, Index)
+end
+
+function Wheels.UpdateWheel(WheelsID: number, Selector: WheelSelector, Config: WheelConfig): boolean
+	local Data = GetCollection(WheelsID)
+	local Target = ResolveWheel(Data, Selector)
+	if not Target then
+		return false
+	end
+	Wheels.UpdateConfig(Target, Config)
+	return true
+end
+
+function Wheels.SetAllDebugEnabled(Enabled: boolean)
+	DebugEnabled = Enabled
+	for _, Collection in Collections do
+		for _, Wheel in Collection.Wheels do
+			Wheels.SetDebugEnabled(Wheel, Enabled)
+		end
+	end
+end
+
+function Wheels.SetWheelDebugEnabled(WheelsID: number, Selector: WheelSelector, Enabled: boolean): boolean
+	local Target = ResolveWheel(GetCollection(WheelsID), Selector)
+	if not Target then
+		return false
+	end
+	Wheels.SetDebugEnabled(Target, Enabled)
+	return true
+end
+
+function Wheels.SetWheelEnabled(WheelsID: number, Selector: WheelSelector, Enabled: boolean): boolean
+	local Target = ResolveWheel(GetCollection(WheelsID), Selector)
+	if not Target then
+		return false
+	end
+	Wheels.SetEnabled(Target, Enabled)
+	return true
+end
+
+function Wheels.GetViews()
+	return setmetatable({}, {
+		__index = function(_, WheelsID: number)
+			local Data = Collections[WheelsID]
+			if not Data then
+				return nil
+			end
+
+			return setmetatable({}, {
+				__index = function(_, Selector)
+					if Selector == "WheelCount" then
+						return Data.Count
+					end
+
+					local Target = ResolveWheel(Data, Selector)
+					return Target and Wheels.Read(Target) or nil
+				end,
+				__newindex = function()
+					error("Suspension wheel views are read-only", 2)
+				end,
+				__metatable = "ReadOnlyWheelCollection",
+			})
+		end,
+		__newindex = function()
+			error("Suspension.Wheels is read-only", 2)
+		end,
+		__metatable = "ReadOnlyWheels",
+	})
+end
+
+function Wheels.UpdateCollections(DeltaTime: number)
+	for _, Collection in Collections do
+		local Chassis = Collection.Chassis
+		if Chassis and Chassis.Parent then
+			Wheels.UpdateAll(Collection.Wheels, DeltaTime)
+		end
+	end
+end
+
+function Wheels.ClearForces()
+	for _, Collection in Collections do
+		for _, Wheel in Collection.Wheels do
+			if Wheel.VectorForce.Parent then
+				Wheel.VectorForce.Force = Vector3.zero
+			end
+		end
+	end
 end
 
 return Wheels

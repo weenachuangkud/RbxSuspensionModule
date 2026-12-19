@@ -1,47 +1,28 @@
 local RunService = game:GetService("RunService")
 local Wheels = require(script.Parent.Wheels)
-local TypeDef = require(script.Parent.TypeDef)
-
-type WheelData = TypeDef.WheelData
-type CollectionData = TypeDef.CollectionData
 
 local Simulation = {}
 
-local Collections: {[number]: CollectionData} = {}
-local Running: boolean = false
+local Running = false
 local Connection: RBXScriptConnection? = nil
 
 local function Update(DeltaTime: number)
-	for _, Data: CollectionData in Collections do
-		local Chassis: BasePart = Data.Chassis
-		if not Chassis or not Chassis.Parent then
-			continue
-		end
-
-		Wheels.UpdateAll(Data.Wheels, DeltaTime)
-	end
+	Wheels.UpdateCollections(DeltaTime)
 end
 
-function Simulation.Register(WheelsID: number, Data: CollectionData)
-	Collections[WheelsID] = Data
-end
-
-function Simulation.Unregister(WheelsID: number)
-	Collections[WheelsID] = nil
-end
-
-function Simulation.Start(): ()
+function Simulation.Start(): boolean
 	if Running then
-		return
+		return false
 	end
 
 	Running = true
 	Connection = RunService.PreSimulation:Connect(Update)
+	return true
 end
 
-function Simulation.Stop(): ()
+function Simulation.Stop(): boolean
 	if not Running then
-		return
+		return false
 	end
 
 	Running = false
@@ -50,13 +31,8 @@ function Simulation.Stop(): ()
 		Connection = nil
 	end
 
-	for _, Data: CollectionData in Collections do
-		for _, Wheel: WheelData in Data.Wheels do
-			if Wheel.VectorForce.Parent then
-				Wheel.VectorForce.Force = Vector3.zero
-			end
-		end
-	end
+	Wheels.ClearForces()
+	return true
 end
 
 function Simulation.IsRunning(): boolean
