@@ -20,7 +20,6 @@ local function GetConfig(Config: AnimatorConfig, Existing: AnimatorData?): Anima
 	return {
 		Motor = Motor,
 		BaseTransform = Existing and Existing.Motor == Motor and Existing.BaseTransform or Motor.Transform,
-		Radius = math.max(Config.Radius or (Existing and Existing.Radius) or 1, 0.001),
 		RotationAxis = (Config.RotationAxis or (Existing and Existing.RotationAxis) or Vector3.xAxis).Unit,
 		RollingDirection = (Config.RollingDirection or (Existing and Existing.RollingDirection) or Vector3.new(0, 0, -1)).Unit,
 		PositionAxis = (Config.PositionAxis or (Existing and Existing.PositionAxis) or Vector3.yAxis).Unit,
@@ -37,7 +36,6 @@ end
 
 function WheelAnimator.UpdateConfig(Data: WheelData, Config: AnimatorConfig)
 	local HasConfig: boolean = Config.Motor ~= nil
-		or Config.Radius ~= nil
 		or Config.RotationAxis ~= nil
 		or Config.RollingDirection ~= nil
 		or Config.PositionAxis ~= nil
@@ -89,7 +87,7 @@ function WheelAnimator.Update(Data: WheelData, DeltaTime: number)
 	local RollingDirection: Vector3 = Chassis.CFrame:VectorToWorldSpace(Animator.RollingDirection)
 	local LinearSpeed: number = Velocity:Dot(RollingDirection)
 
-	Animator.Rotation += (LinearSpeed / Animator.Radius) * DeltaTime
+	Animator.Rotation += (LinearSpeed / Data.WheelRadius) * DeltaTime
 
 	local Position: CFrame = CFrame.new(Animator.PositionAxis * Data.Compression)
 	local Rotation: CFrame = CFrame.fromAxisAngle(Animator.RotationAxis, Animator.Rotation)
