@@ -180,9 +180,6 @@ function Suspension.SetDebugEnabled(Enabled: boolean): ()
 	for _, Collection: CollectionData in Collections do
 		for _, Wheel: WheelData in Collection.Wheels do
 			Wheels.SetDebugEnabled(Wheel, Enabled)
-			if Enabled then
-				Wheels.UpdateDebug(Wheel)
-			end
 		end
 	end
 end
