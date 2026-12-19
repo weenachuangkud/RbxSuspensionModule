@@ -19,8 +19,14 @@ function Suspension.CreateWheels(Config)
 
 	local WheelsID = NextWheelsID
 	Collections[WheelsID] = Data
-	Simulation.Register(WheelsID, Data)
-	Simulation.Start()
+
+	if Config.SimulationMode == "Parallel" then
+		ParallelSimulation.Register(WheelsID, Data)
+		ParallelSimulation.Start()
+	else
+		Simulation.Register(WheelsID, Data)
+		Simulation.Start()
+	end
 
 	return WheelsID
 end
