@@ -1,65 +1,82 @@
 local Wheels = require(script.Wheels)
 local Simulation = require(script.Simulation)
 
+type WheelConfig = Wheels.WheelConfig
+type WheelData = Wheels.WheelData
+type WheelConfigMap = Wheels.WheelConfigMap
+
+type CollectionConfig = {
+	Chassis: BasePart,
+	Wheels: WheelConfigMap,
+}
+
+type CollectionData = {
+	Chassis: BasePart,
+	Wheels: {WheelData},
+	Count: number,
+}
+
+type WheelSelector = string | number
+
 local Suspension = {}
 
-local Collections = {}
-local NextWheelsID = 0
-local ActiveMode = nil
+local Collections: {[number]: CollectionData} = {}
+local NextWheelsID: number = 0
+local ActiveMode: string? = nil
 
-local function GetCollection(WheelsID)
-	local Data = Collections[WheelsID]
+local function GetCollection(WheelsID: number): CollectionData
+	local Data: CollectionData? = Collections[WheelsID]
 	assert(Data, "Invalid WheelsID")
 	return Data
 end
 
-local function ResolveWheel(Data, Selector)
+local function ResolveWheel(Data: CollectionData, Selector: WheelSelector): (WheelData?, number?)
 	if type(Selector) == "number" then
 		if Selector % 1 ~= 0 or Selector < 1 or Selector > Data.Count then
-			return nil
+			return nil, nil
 		end
 		return Data.Wheels[Selector], Selector
 	end
 
 	if type(Selector) == "string" then
-		for Index, WheelData in Data.Wheels do
+		for Index: number, WheelData: WheelData in Data.Wheels do
 			if WheelData.Key == Selector then
 				return WheelData, Index
 			end
 		end
 	end
 
-	return nil
+	return nil, nil
 end
 
-local function AddWheel(Data, Key, Config)
+local function AddWheel(Data: CollectionData, Key: WheelSelector, Config: WheelConfig): number
 	assert(type(Key) == "string" or (type(Key) == "number" and Key % 1 == 0),
 		"Wheel key must be a string or integer")
 
 	if type(Key) == "string" then
-		for _, WheelData in Data.Wheels do
+		for _, WheelData: WheelData in Data.Wheels do
 			assert(WheelData.Key ~= Key, "A wheel with this key already exists")
 		end
 	end
 
-	local NewWheel = Wheels.Create(Data.Chassis, Config, Key)
+	local NewWheel: WheelData = Wheels.Create(Data.Chassis, Config, Key)
 	Data.Wheels[#Data.Wheels + 1] = NewWheel
 	Data.Count += 1
 
 	return Data.Count
 end
 
-local function RemoveWheel(Data, Index)
-	local Target = Data.Wheels[Index]
+local function RemoveWheel(Data: CollectionData, Index: number): boolean
+	local Target: WheelData? = Data.Wheels[Index]
 	if not Target then
 		return false
 	end
 
 	Wheels.Destroy(Target)
 
-	local LastIndex = Data.Count
+	local LastIndex: number = Data.Count
 	if Index ~= LastIndex then
-		local LastWheel = Data.Wheels[LastIndex]
+		local LastWheel: WheelData = Data.Wheels[LastIndex]
 		Data.Wheels[Index] = LastWheel
 	end
 
@@ -69,7 +86,7 @@ local function RemoveWheel(Data, Index)
 	return true
 end
 
-function Suspension.Init()
+function Suspension.Init(): boolean
 	if ActiveMode == "Serial" then
 		return false
 	end
@@ -81,7 +98,7 @@ function Suspension.Init()
 	return true
 end
 
-function Suspension.InitParallel(NumWorkers)
+function Suspension.InitParallel(NumWorkers: number): never
 	assert(type(NumWorkers) == "number" and NumWorkers >= 1 and NumWorkers % 1 == 0,
 		"NumWorkers must be a positive integer")
 	assert(ActiveMode == nil, "Call Suspension.DeInit() before changing simulation modes")
@@ -89,7 +106,7 @@ function Suspension.InitParallel(NumWorkers)
 	error("Parallel simulation is not implemented yet; use Suspension.Init() for serial simulation", 2)
 end
 
-function Suspension.DeInit()
+function Suspension.DeInit(): boolean
 	if not ActiveMode then
 		return false
 	end
@@ -99,23 +116,22 @@ function Suspension.DeInit()
 	return true
 end
 
-function Suspension.CreateWheels(Config)
-	assert(type(Config) == "table", "Config must be a table")
+function Suspension.CreateWheels(Config: CollectionConfig): number
 	assert(Config.Chassis and Config.Chassis:IsA("BasePart"), "Config.Chassis must be a BasePart")
 	assert(type(Config.Wheels) == "table", "Config.Wheels must be a table")
 
-	local Data = {
+	local Data: CollectionData = {
 		Chassis = Config.Chassis,
 		Wheels = {},
 		Count = 0,
 	}
 
-	local Keys = {}
-	for Key in Config.Wheels do
+	local Keys: {WheelSelector} = {}
+	for Key: WheelSelector in Config.Wheels do
 		Keys[#Keys + 1] = Key
 	end
 
-	table.sort(Keys, function(A, B)
+	table.sort(Keys, function(A: WheelSelector, B: WheelSelector): boolean
 		if type(A) == type(B) then
 			return A < B
 		end
@@ -126,17 +142,17 @@ function Suspension.CreateWheels(Config)
 	Data.Count = #Data.Wheels
 
 	NextWheelsID += 1
-	local WheelsID = NextWheelsID
+	local WheelsID: number = NextWheelsID
 	Collections[WheelsID] = Data
 	Simulation.Register(WheelsID, Data)
 
 	return WheelsID
 end
 
-function Suspension.DeleteWheels(WheelsID)
-	local Data = GetCollection(WheelsID)
+function Suspension.DeleteWheels(WheelsID: number): boolean
+	local Data: CollectionData = GetCollection(WheelsID)
 
-	for Index = Data.Count, 1, -1 do
+	for Index: number = Data.Count, 1, -1 do
 		RemoveWheel(Data, Index)
 	end
 
@@ -145,22 +161,22 @@ function Suspension.DeleteWheels(WheelsID)
 	return true
 end
 
-function Suspension.CreateWheel(WheelsID, Key, Config)
+function Suspension.CreateWheel(WheelsID: number, Key: WheelSelector, Config: WheelConfig): number
 	return AddWheel(GetCollection(WheelsID), Key, Config)
 end
 
-function Suspension.DeleteWheel(WheelsID, Selector)
-	local Data = GetCollection(WheelsID)
-	local _, Index = ResolveWheel(Data, Selector)
+function Suspension.DeleteWheel(WheelsID: number, Selector: WheelSelector): boolean
+	local Data: CollectionData = GetCollection(WheelsID)
+	local _, Index: number? = ResolveWheel(Data, Selector)
 	if not Index then
 		return false
 	end
 	return RemoveWheel(Data, Index)
 end
 
-function Suspension.UpdateWheel(WheelsID, Selector, Config)
-	local Data = GetCollection(WheelsID)
-	local Target = ResolveWheel(Data, Selector)
+function Suspension.UpdateWheel(WheelsID: number, Selector: WheelSelector, Config: WheelConfig): boolean
+	local Data: CollectionData = GetCollection(WheelsID)
+	local Target: WheelData? = ResolveWheel(Data, Selector)
 	if not Target then
 		return false
 	end
@@ -169,9 +185,9 @@ function Suspension.UpdateWheel(WheelsID, Selector, Config)
 	return true
 end
 
-function Suspension.SetWheelEnabled(WheelsID, Selector, Enabled)
-	local Data = GetCollection(WheelsID)
-	local Target = ResolveWheel(Data, Selector)
+function Suspension.SetWheelEnabled(WheelsID: number, Selector: WheelSelector, Enabled: boolean): boolean
+	local Data: CollectionData = GetCollection(WheelsID)
+	local Target: WheelData? = ResolveWheel(Data, Selector)
 	if not Target then
 		return false
 	end
@@ -181,19 +197,19 @@ function Suspension.SetWheelEnabled(WheelsID, Selector, Enabled)
 end
 
 local WheelViews = setmetatable({}, {
-	__index = function(_, WheelsID)
-		local Data = Collections[WheelsID]
+	__index = function(_, WheelsID: number)
+		local Data: CollectionData? = Collections[WheelsID]
 		if not Data then
 			return nil
 		end
 
 		return setmetatable({}, {
-			__index = function(_, Selector)
+			__index = function(_, Selector: WheelSelector | string)
 				if Selector == "WheelCount" then
 					return Data.Count
 				end
 
-				local Target = ResolveWheel(Data, Selector)
+				local Target: WheelData? = ResolveWheel(Data, Selector :: WheelSelector)
 				return Target and Wheels.Read(Target) or nil
 			end,
 			__newindex = function()
