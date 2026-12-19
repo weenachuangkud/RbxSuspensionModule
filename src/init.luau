@@ -39,6 +39,7 @@ function Suspension.DeleteWheels(WheelsID)
 		if VectorForce.Parent then
 			VectorForce.Force = Vector3.zero
 		end
+		Wheel.ResetAnimator(Data, Index)
 	end
 
 	Simulation.Unregister(WheelsID)
