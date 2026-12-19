@@ -404,7 +404,6 @@ function Wheels.UpdateFriction(WheelsID: number, Config: FrictionConfig)
 	local Data = GetCollection(WheelsID)
 	if Config.Enabled ~= nil then
 		Data.FrictionEnabled = Config.Enabled
-		Data.FrictionVectorForce.Enabled = Config.Enabled
 	end
 	if Config.SideGrip ~= nil then
 		Data.SideGrip = math.max(Config.SideGrip, 0)
@@ -558,10 +557,10 @@ local function ApplyCollectionSideGrip(Data: CollectionData, DeltaTime: number)
 	end
 
 	-- Apply only after all contact velocities have been sampled.
-	for _, Data in Impulses do
+	for _, GripImpulse in Impulses do
 		Chassis:ApplyImpulseAtPosition(
-			Data.Direction * Data.Impulse,
-			Data.Position
+			GripImpulse.Direction * GripImpulse.Impulse,
+			GripImpulse.Position
 		)
 	end
 end
