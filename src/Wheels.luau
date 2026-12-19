@@ -54,6 +54,11 @@ function Wheels.Create(Chassis: BasePart, Config: WheelConfig, Key: string | num
 		MaxForce = math.max(Config.MaxForce or math.huge, 0),
 		Enabled = Config.Enabled ~= false,
 		DebugEnabled = false,
+		FrictionEnabled = Config.Friction ~= nil and Config.Friction.Enabled ~= false,
+		SideGrip = math.max(Config.Friction and Config.Friction.SideGrip or 1, 0),
+		SideStiffness = math.max(Config.Friction and Config.Friction.SideStiffness or 1000, 0),
+		FrictionAttachment = nil,
+		FrictionVectorForce = nil,
 
 		IsGrounded = false,
 		Compression = 0,
@@ -84,6 +89,22 @@ function Wheels.Create(Chassis: BasePart, Config: WheelConfig, Key: string | num
 	Config.VectorForce.RelativeTo = Enum.ActuatorRelativeTo.World
 	Config.VectorForce.ApplyAtCenterOfMass = false
 
+	if Data.FrictionEnabled then
+		local FrictionAttachment = Instance.new("Attachment")
+		FrictionAttachment.Name = "SideGripAttachment"
+		FrictionAttachment.Parent = Chassis
+
+		local FrictionVectorForce = Instance.new("VectorForce")
+		FrictionVectorForce.Name = "SideGripForce"
+		FrictionVectorForce.Attachment0 = FrictionAttachment
+		FrictionVectorForce.RelativeTo = Enum.ActuatorRelativeTo.World
+		FrictionVectorForce.ApplyAtCenterOfMass = false
+		FrictionVectorForce.Parent = Chassis
+
+		Data.FrictionAttachment = FrictionAttachment
+		Data.FrictionVectorForce = FrictionVectorForce
+	end
+
 	WheelAnimator.Create(Data, Config)
 	return Data
 end
@@ -98,7 +119,14 @@ function Wheels.CreateAll(Chassis: BasePart, Configs: WheelConfigMap, Keys: {str
 	return Data
 end
 
+local function ClearSideGrip(Data: WheelData)
+	if Data.FrictionVectorForce and Data.FrictionVectorForce.Parent then
+		Data.FrictionVectorForce.Force = Vector3.zero
+	end
+end
+
 local function ResetGroundState(Data: WheelData)
+	ClearSideGrip(Data)
 	Data.IsGrounded = false
 	Data.Compression = 0
 	Data.Length = Data.FreeLength
@@ -115,6 +143,36 @@ end
 local function GetGroundResult(Data: WheelData, Direction: Vector3, Origin: Vector3): RaycastResult?
 	local CastDirection = Direction * (Data.MaxLength + Data.WheelRadius)
 	return workspace:Raycast(Origin, CastDirection, Data.RaycastParams)
+end
+
+local function ApplySideGrip(Data: WheelData, Result: RaycastResult)
+	local FrictionVectorForce = Data.FrictionVectorForce
+	local FrictionAttachment = Data.FrictionAttachment
+	if not Data.FrictionEnabled or not FrictionVectorForce or not FrictionAttachment
+		or not FrictionVectorForce.Parent then
+		return
+	end
+
+	local NormalLoad = math.max(Data.Force:Dot(Result.Normal), 0)
+	local SideDirection = Data.Attachment.WorldCFrame.RightVector
+	SideDirection -= Result.Normal * SideDirection:Dot(Result.Normal)
+	if SideDirection.Magnitude < 0.001 then
+		SideDirection = Data.Chassis.CFrame.RightVector
+		SideDirection -= Result.Normal * SideDirection:Dot(Result.Normal)
+	end
+	if SideDirection.Magnitude < 0.001 then
+		ClearSideGrip(Data)
+		return
+	end
+	SideDirection = SideDirection.Unit
+
+	local ContactVelocity = Data.Chassis:GetVelocityAtPosition(Result.Position)
+	local SideVelocity = ContactVelocity:Dot(SideDirection)
+	local MaximumForce = Data.SideGrip * NormalLoad
+	local SideForce = math.clamp(-SideVelocity * Data.SideStiffness, -MaximumForce, MaximumForce)
+
+	FrictionAttachment.CFrame = Data.Chassis.CFrame:ToObjectSpace(CFrame.new(Result.Position))
+	FrictionVectorForce.Force = SideDirection * SideForce
 end
 
 local function ApplySuspensionForce(Data: WheelData, Direction: Vector3, Result: RaycastResult)
@@ -143,6 +201,7 @@ local function ApplySuspensionForce(Data: WheelData, Direction: Vector3, Result:
 	Data.Length = EffectiveLength
 	Data.Force = Force
 	Data.VectorForce.Force = Force
+	ApplySideGrip(Data, Result)
 	SuspensionDebug.Update(Data)
 end
 
@@ -196,6 +255,33 @@ function Wheels.UpdateAll(WheelDataArray: {WheelData}, DeltaTime: number)
 end
 
 function Wheels.UpdateConfig(Data: WheelData, Config: WheelConfig)
+	if Config.Friction then
+		Data.FrictionEnabled = Config.Friction.Enabled ~= false
+		if Config.Friction.SideGrip ~= nil then
+			Data.SideGrip = math.max(Config.Friction.SideGrip, 0)
+		end
+		if Config.Friction.SideStiffness ~= nil then
+			Data.SideStiffness = math.max(Config.Friction.SideStiffness, 0)
+		end
+
+		if Data.FrictionEnabled and not Data.FrictionVectorForce then
+			local FrictionAttachment = Instance.new("Attachment")
+			FrictionAttachment.Name = "SideGripAttachment"
+			FrictionAttachment.Parent = Data.Chassis
+
+			local FrictionVectorForce = Instance.new("VectorForce")
+			FrictionVectorForce.Name = "SideGripForce"
+			FrictionVectorForce.Attachment0 = FrictionAttachment
+			FrictionVectorForce.RelativeTo = Enum.ActuatorRelativeTo.World
+			FrictionVectorForce.ApplyAtCenterOfMass = false
+			FrictionVectorForce.Parent = Data.Chassis
+
+			Data.FrictionAttachment = FrictionAttachment
+			Data.FrictionVectorForce = FrictionVectorForce
+		elseif not Data.FrictionEnabled then
+			ClearSideGrip(Data)
+		end
+	end
 	if Config.Stiffness ~= nil then
 		Data.Stiffness = math.max(Config.Stiffness, 0)
 	end
@@ -235,6 +321,7 @@ end
 function Wheels.SetEnabled(Data: WheelData, Enabled: boolean)
 	Data.Enabled = Enabled
 	if not Enabled then
+		ClearSideGrip(Data)
 		if Data.VectorForce.Parent then
 			Data.VectorForce.Force = Vector3.zero
 		end
@@ -278,6 +365,14 @@ function Wheels.Destroy(Data: WheelData)
 	if Data.CreatedForceAttachment then
 		Data.CreatedForceAttachment:Destroy()
 		Data.CreatedForceAttachment = nil
+	end
+	if Data.FrictionVectorForce then
+		Data.FrictionVectorForce:Destroy()
+		Data.FrictionVectorForce = nil
+	end
+	if Data.FrictionAttachment then
+		Data.FrictionAttachment:Destroy()
+		Data.FrictionAttachment = nil
 	end
 
 	WheelAnimator.Reset(Data)

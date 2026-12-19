@@ -18,7 +18,14 @@ export type AnimatorConfig = {
 	AnimationEnabled: boolean?,
 }
 
+export type FrictionConfig = {
+	Enabled: boolean?,
+	SideGrip: number?,
+	SideStiffness: number?,
+}
+
 export type WheelConfig = SpringConfig & AnimatorConfig & {
+	Friction: FrictionConfig?,
 	Attachment: Attachment,
 	VectorForce: VectorForce,
 	Direction: Vector3?,
@@ -85,6 +92,11 @@ export type WheelData = {
 	MaxForce: number,
 	Enabled: boolean,
 	DebugEnabled: boolean,
+	FrictionEnabled: boolean,
+	SideGrip: number,
+	SideStiffness: number,
+	FrictionAttachment: Attachment?,
+	FrictionVectorForce: VectorForce?,
 
 	IsGrounded: boolean,
 	Compression: number,

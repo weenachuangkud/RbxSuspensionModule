@@ -23,6 +23,11 @@ local WheelsID = Suspension.CreateWheels({
             FreeLength = 2,
             Stiffness = 4000,
             Damping = 600,
+            Friction = {
+                Enabled = true,
+                SideGrip = 1.0,
+                SideStiffness = 1000,
+            },
         },
 
         RightFront = {
@@ -33,6 +38,11 @@ local WheelsID = Suspension.CreateWheels({
             FreeLength = 2,
             Stiffness = 4000,
             Damping = 600,
+            Friction = {
+                Enabled = true,
+                SideGrip = 1.0,
+                SideStiffness = 1000,
+            },
         },
     },
 })
@@ -147,6 +157,9 @@ This is an additive mass prototype, not a complete custom-weight override. It do
 | MaxForce | math.huge | Maximum suspension force. |
 | RaycastParams | Excludes chassis | Custom raycast filtering. |
 | Enabled | true | Whether the wheel simulates. |
+| Friction.Enabled | false | Enables custom lateral tire resistance when a Friction table is supplied. |
+| Friction.SideGrip | 1 | Lateral friction coefficient. Maximum lateral force is SideGrip multiplied by estimated normal load. |
+| Friction.SideStiffness | 1000 | Lateral force response per stud/second of sideways slip. Tune for the vehicle. |
 
 If custom RaycastParams are supplied, configure them to exclude the vehicle. The VectorForce should apply force to the chassis and use World-relative force.
 
@@ -189,9 +202,25 @@ When a Motor6D is supplied, WheelAnimator rotates it using Motor6D.Transform and
 
 Animation is visual only. Use HingeConstraints when wheels need actual physical rotation or collision behavior. Motor6D.Transform does not replicate, so run visual animation on the appropriate client.
 
+## Lateral grip
+
+Raycast wheels do not get physical tire friction from Roblox, so optional lateral grip applies its own force at each wheel's ground contact point. Configure it per wheel:
+
+~~~lua
+Friction = {
+    Enabled = true,
+    SideGrip = 1.0,
+    SideStiffness = 1000,
+}
+~~~
+
+The force opposes velocity along the wheel attachment's sideways axis, projected onto the ground plane. Its maximum magnitude is `SideGrip * NormalLoad`, where NormalLoad is estimated by projecting the current suspension force onto the ground normal. `SideStiffness` controls how strongly the force responds to sideways slip before reaching that limit. This is a simple lateral-slip resistance model, not a complete tire model; it does not simulate longitudinal grip, wheel rotation, braking, or drivetrain torque. The lateral force is applied at the raycast contact point so it can also produce chassis torque.
+
+Friction is disabled by default. Supplying a `Friction` table enables it unless `Enabled = false`. It can be changed later with `Suspension.UpdateWheel(WheelsID, Selector, { Friction = { ... } })`.
+
 ## Current limitations
 
 - Only raycast suspension is implemented.
-- Friction, tire traction, steering, braking, and drivetrain forces are outside this module.
+- Longitudinal tire traction, steering, braking, and drivetrain forces are outside this module.
 - InitParallel() is not implemented yet. It validates the worker count and reports that Actor-based parallel execution is unavailable; it does not silently fall back to serial execution.
 - Native SpringConstraint integration and hybrid mode are future work.
