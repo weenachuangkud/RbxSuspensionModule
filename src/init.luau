@@ -66,7 +66,6 @@ local function RemoveWheel(Data, Index)
 	Data.Wheels[LastIndex] = nil
 	Data.Count -= 1
 
-
 	return true
 end
 
@@ -123,9 +122,8 @@ function Suspension.CreateWheels(Config)
 		return type(A) == "number"
 	end)
 
-	for _, Key in Keys do
-		AddWheel(Data, Key, Config.Wheels[Key])
-	end
+	Data.Wheels = Wheels.CreateAll(Data.Chassis, Config.Wheels, Keys)
+	Data.Count = #Data.Wheels
 
 	NextWheelsID += 1
 	local WheelsID = NextWheelsID
