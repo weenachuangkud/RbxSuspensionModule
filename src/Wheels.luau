@@ -59,6 +59,7 @@ function Wheels.Create(Chassis: BasePart, Config: WheelConfig, Key: string | num
 		Animator = nil,
 		DebugFolder = nil,
 		DebugRay = nil,
+		DebugOriginAdornment = nil,
 		DebugHit = nil,
 		DebugLabel = nil,
 		DebugOrigin = Vector3.zero,
