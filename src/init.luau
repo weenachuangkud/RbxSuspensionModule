@@ -136,6 +136,12 @@ function Suspension.CreateWheels(Config: CollectionConfig): number
 	Data.Wheels = Wheels.CreateAll(Data.Chassis, Config.Wheels, Keys)
 	Data.Count = #Data.Wheels
 
+	if DebugEnabled then
+		for _, Wheel: WheelData in Data.Wheels do
+			Wheels.SetDebugEnabled(Wheel, true)
+		end
+	end
+
 	NextWheelsID += 1
 	local WheelsID: number = NextWheelsID
 	Collections[WheelsID] = Data
