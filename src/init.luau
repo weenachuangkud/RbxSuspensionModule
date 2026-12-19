@@ -86,7 +86,7 @@ local function RemoveWheel(Data: CollectionData, Index: number): boolean
 	return true
 end
 
-function Suspension.Init(): boolean
+function Suspension.Init(): boolean: boolean
 	if ActiveMode == "Serial" then
 		return false
 	end
@@ -106,7 +106,7 @@ function Suspension.InitParallel(NumWorkers: number): never
 	error("Parallel simulation is not implemented yet; use Suspension.Init() for serial simulation", 2)
 end
 
-function Suspension.DeInit(): boolean
+function Suspension.DeInit(): boolean: boolean
 	if not ActiveMode then
 		return false
 	end
