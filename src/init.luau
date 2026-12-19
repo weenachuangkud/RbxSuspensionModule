@@ -6,6 +6,7 @@ local TypeDef = require(script.TypeDef)
 type WheelConfig = TypeDef.WheelConfig
 type CollectionConfig = TypeDef.CollectionConfig
 type WheelSelector = TypeDef.WheelSelector
+type FrictionConfig = TypeDef.FrictionConfig
 
 local Suspension = {}
 
@@ -43,6 +44,10 @@ end
 
 function Suspension.UpdateWheel(WheelsID: number, Selector: WheelSelector, Config: WheelConfig): boolean
 	return Wheels.UpdateWheel(WheelsID, Selector, Config)
+end
+
+function Suspension.UpdateFriction(WheelsID: number, Config: FrictionConfig)
+	Wheels.UpdateFriction(WheelsID, Config)
 end
 
 function Suspension.SetDebugEnabled(Enabled: boolean)
