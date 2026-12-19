@@ -44,7 +44,7 @@ function Wheels.Create(Chassis: BasePart, Config: WheelConfig, Key: string | num
 		FreeLength = FreeLength,
 		MinLength = MinLength,
 		MaxLength = math.clamp(Config.MaxLength or FreeLength, MinLength, FreeLength),
-		GroundCheckHeight = math.max(Config.GroundCheckHeight or 0.1, 0.1),
+		WheelRadius = math.max(Config.WheelRadius or 1, 0.001),
 		Stiffness = math.max(Config.Stiffness or 4000, 0),
 		Damping = math.max(Config.Damping or 600, 0),
 		MaxForce = math.max(Config.MaxForce or math.huge, 0),
@@ -123,8 +123,8 @@ local function Step(Data: WheelData)
 
 	local Chassis: BasePart = Data.Chassis
 	local Direction: Vector3 = Chassis.CFrame:VectorToWorldSpace(Data.Direction).Unit
-	local Origin: Vector3 = Data.ForceAttachment.WorldPosition - Direction * Data.GroundCheckHeight
-	local CastDirection: Vector3 = Direction * (Data.FreeLength + Data.GroundCheckHeight)
+	local Origin: Vector3 = Data.ForceAttachment.WorldPosition
+	local CastDirection: Vector3 = Direction * (Data.MaxLength + Data.WheelRadius)
 	local Result: RaycastResult? = workspace:Raycast(
 		Origin,
 		CastDirection,
@@ -146,7 +146,7 @@ local function Step(Data: WheelData)
 	end
 
 	local EffectiveLength: number = math.clamp(
-		Result.Distance - Data.GroundCheckHeight,
+		Result.Distance - Data.WheelRadius,
 		Data.MinLength,
 		Data.MaxLength
 	)
@@ -299,8 +299,8 @@ function Wheels.UpdateConfig(Data: WheelData, Config: WheelConfig)
 	if Config.MaxLength ~= nil then
 		Data.MaxLength = math.clamp(Config.MaxLength, Data.MinLength, Data.FreeLength)
 	end
-	if Config.GroundCheckHeight ~= nil then
-		Data.GroundCheckHeight = math.max(Config.GroundCheckHeight, 0.1)
+	if Config.WheelRadius ~= nil then
+		Data.WheelRadius = math.max(Config.WheelRadius, 0.001)
 	end
 	if Config.MaxForce ~= nil then
 		Data.MaxForce = math.max(Config.MaxForce, 0)
