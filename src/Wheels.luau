@@ -32,6 +32,11 @@ function Wheels.Create(Chassis: BasePart, Config: WheelConfig, Key: string | num
 		Chassis = Chassis,
 		Attachment = Config.Attachment,
 		VectorForce = Config.VectorForce,
+		ForceAttachment = Config.Attachment,
+		CreatedForceAttachment = nil,
+		OriginalForceAttachment = Config.VectorForce.Attachment0,
+		OriginalRelativeTo = Config.VectorForce.RelativeTo,
+		OriginalApplyAtCenterOfMass = Config.VectorForce.ApplyAtCenterOfMass,
 		RaycastParams = RaycastParamsObject,
 		Direction = (Config.Direction and Config.Direction.Magnitude > 0)
 			and Config.Direction.Unit or Vector3.new(0, -1, 0),
@@ -53,6 +58,25 @@ function Wheels.Create(Chassis: BasePart, Config: WheelConfig, Key: string | num
 		Animator = nil,
 		Destroyed = false,
 	}
+
+	-- Apply suspension forces to the chassis assembly, even when the wheel
+	-- attachment belongs to a separate wheel assembly.
+	local AttachmentPart: BasePart? = Config.Attachment:FindFirstAncestorWhichIsA("BasePart")
+	assert(AttachmentPart, "Wheel Attachment must be parented to a BasePart")
+
+	if AttachmentPart.AssemblyRootPart ~= Chassis.AssemblyRootPart then
+		local ForceAttachment: Attachment = Instance.new("Attachment")
+		ForceAttachment.Name = "SuspensionForceAttachment"
+		ForceAttachment.CFrame = Chassis.CFrame:ToObjectSpace(Config.Attachment.WorldCFrame)
+		ForceAttachment.Parent = Chassis
+
+		Data.ForceAttachment = ForceAttachment
+		Data.CreatedForceAttachment = ForceAttachment
+	end
+
+	Config.VectorForce.Attachment0 = Data.ForceAttachment
+	Config.VectorForce.RelativeTo = Enum.ActuatorRelativeTo.World
+	Config.VectorForce.ApplyAtCenterOfMass = false
 
 	WheelAnimator.Create(Data, Config)
 	return Data
@@ -120,7 +144,8 @@ local function Step(Data: WheelData)
 	)
 
 	local SuspensionUp: Vector3 = -Direction
-	local PointVelocity: Vector3 = Chassis:GetVelocityAtPosition(Origin)
+	local ForceOrigin: Vector3 = Data.ForceAttachment.WorldPosition
+	local PointVelocity: Vector3 = Chassis:GetVelocityAtPosition(ForceOrigin)
 	local SuspensionVelocity: number = PointVelocity:Dot(SuspensionUp)
 	local SpringForce: number = Compression * Data.Stiffness
 	local DampingForce: number = SuspensionVelocity * Data.Damping
@@ -221,7 +246,16 @@ function Wheels.Destroy(Data: WheelData)
 
 	if Data.VectorForce.Parent then
 		Data.VectorForce.Force = Vector3.zero
+		Data.VectorForce.Attachment0 = Data.OriginalForceAttachment
+		Data.VectorForce.RelativeTo = Data.OriginalRelativeTo
+		Data.VectorForce.ApplyAtCenterOfMass = Data.OriginalApplyAtCenterOfMass
 	end
+
+	if Data.CreatedForceAttachment then
+		Data.CreatedForceAttachment:Destroy()
+		Data.CreatedForceAttachment = nil
+	end
+
 	WheelAnimator.Reset(Data)
 	Data.Destroyed = true
 end
