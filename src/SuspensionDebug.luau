@@ -62,7 +62,7 @@ function SuspensionDebug.SetEnabled(Data: WheelData, Enabled: boolean)
 		SuspensionRay = CreateRay("SuspensionRay", Folder, Color3.fromRGB(70, 150, 255)),
 		WheelRadiusRay = CreateRay("WheelRadiusRay", Folder, Color3.fromRGB(50, 220, 100)),
 		OriginAdornment = CreateSphere("GroundCheckOrigin", Folder, Color3.fromRGB(255, 170, 0)),
-		SuspensionEndAdornment = CreateSphere("SuspensionEnd", Folder, Color3.fromRGB(70, 150, 255)),
+		WheelCenterAdornment = CreateSphere("WheelCenter", Folder, Color3.fromRGB(70, 150, 255)),
 		HitAdornment = CreateSphere("GroundCheckHit", Folder, Color3.fromRGB(50, 220, 100)),
 		Origin = Vector3.zero,
 		Direction = Vector3.zero,
@@ -86,19 +86,18 @@ function SuspensionDebug.Update(Data: WheelData, Origin: Vector3?, Direction: Ve
 		Debug.Direction = Direction
 	end
 
-	local SuspensionEnd = Debug.Origin + Debug.Direction * Data.MaxLength
-	local CastEnd = SuspensionEnd + Debug.Direction * Data.WheelRadius
+	local WheelCenter = Debug.Origin + Debug.Direction * Data.Length
+	local WheelBottom = WheelCenter + Debug.Direction * Data.WheelRadius
 
-	UpdateRay(Debug.SuspensionRay, Debug.Origin, SuspensionEnd)
-	UpdateRay(Debug.WheelRadiusRay, SuspensionEnd, CastEnd)
+	UpdateRay(Debug.SuspensionRay, Debug.Origin, WheelCenter)
+	UpdateRay(Debug.WheelRadiusRay, WheelCenter, WheelBottom)
 
 	Debug.OriginAdornment.CFrame = CFrame.new(Debug.Origin)
-	Debug.SuspensionEndAdornment.CFrame = CFrame.new(SuspensionEnd)
+	Debug.WheelCenterAdornment.CFrame = CFrame.new(WheelCenter)
 	Debug.HitAdornment.CFrame = CFrame.new(
-		if Data.GroundResult then Data.GroundResult.Position else CastEnd
+		if Data.GroundResult then Data.GroundResult.Position else WheelBottom
 	)
 	Debug.HitAdornment.Transparency = if Data.GroundResult then 0 else 1
-	Debug.SuspensionRay.Color3 = Color3.fromRGB(70, 150, 255)
 end
 
 return SuspensionDebug
