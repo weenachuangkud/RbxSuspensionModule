@@ -63,7 +63,7 @@ function WheelAnimator.Update(Data, Index, Chassis, Attachment, Compression, Del
 
 	Animator.Rotation += (LinearSpeed / Animator.Radius) * DeltaTime
 
-	local Position = CFrame.new(Animator.PositionAxis * -Compression)
+	local Position = CFrame.new(Animator.PositionAxis * Compression)
 	local Rotation = CFrame.fromAxisAngle(Animator.RotationAxis, Animator.Rotation)
 	Motor.Transform = Animator.BaseTransform
 		* Animator.PositionOffset
