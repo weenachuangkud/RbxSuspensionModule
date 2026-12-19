@@ -61,6 +61,15 @@ export type WheelReadData = {
 	DebugEnabled: boolean,
 }
 
+export type DebugData = {
+	Folder: Folder,
+	Ray: CylinderHandleAdornment,
+	OriginAdornment: SphereHandleAdornment,
+	HitAdornment: SphereHandleAdornment,
+	Origin: Vector3,
+	End: Vector3,
+}
+
 export type WheelData = {
 	Key: string | number?,
 	Chassis: BasePart,
@@ -90,13 +99,7 @@ export type WheelData = {
 	Force: Vector3,
 	GroundResult: RaycastResult?,
 	Animator: AnimatorData?,
-	DebugFolder: Folder?,
-	DebugRay: CylinderHandleAdornment?,
-	DebugOriginAdornment: SphereHandleAdornment?,
-	DebugHit: SphereHandleAdornment?,
-	DebugLabel: BillboardGui?,
-	DebugOrigin: Vector3,
-	DebugEnd: Vector3,
+	Debug: DebugData?,
 	Destroyed: boolean,
 }
 
