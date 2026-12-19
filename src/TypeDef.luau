@@ -90,6 +90,12 @@ export type WheelData = {
 	Force: Vector3,
 	GroundResult: RaycastResult?,
 	Animator: AnimatorData?,
+	DebugFolder: Folder?,
+	DebugRay: Part?,
+	DebugHit: Part?,
+	DebugLabel: BillboardGui?,
+	DebugOrigin: Vector3,
+	DebugEnd: Vector3,
 	Destroyed: boolean,
 }
 
