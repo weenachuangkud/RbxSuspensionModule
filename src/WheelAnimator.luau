@@ -1,6 +1,6 @@
 local WheelAnimator = {}
 
-local function GetAnimatorConfig(Config, Existing)
+local function GetConfig(Config, Existing)
 	local Motor = Config.Motor or (Existing and Existing.Motor)
 	if not Motor or not Motor:IsA("Motor6D") then
 		return nil
@@ -25,12 +25,12 @@ local function GetAnimatorConfig(Config, Existing)
 	}
 end
 
-function WheelAnimator.Create(Data, Index, Config)
-	Data.Motors[Index] = GetAnimatorConfig(Config)
+function WheelAnimator.Create(Wheel, Config)
+	Wheel.Animator = GetConfig(Config)
 end
 
-function WheelAnimator.UpdateConfig(Data, Index, Config)
-	local HasAnimationConfig = Config.Motor ~= nil
+function WheelAnimator.UpdateConfig(Wheel, Config)
+	local HasConfig = Config.Motor ~= nil
 		or Config.Radius ~= nil
 		or Config.RotationAxis ~= nil
 		or Config.RollingDirection ~= nil
@@ -40,37 +40,42 @@ function WheelAnimator.UpdateConfig(Data, Index, Config)
 		or Config.InitialRotation ~= nil
 		or Config.AnimationEnabled ~= nil
 
-	if HasAnimationConfig then
-		local Existing = Data.Motors[Index]
-		if Existing and Config.Motor and Existing.Motor ~= Config.Motor and Existing.Motor.Parent then
-			Existing.Motor.Transform = Existing.BaseTransform
-		end
+	if not HasConfig then
+		return
+	end
 
-		local Animator = GetAnimatorConfig(Config, Existing)
-		Data.Motors[Index] = Animator
+	local Existing = Wheel.Animator
+	if Existing and Config.Motor and Existing.Motor ~= Config.Motor and Existing.Motor.Parent then
+		Existing.Motor.Transform = Existing.BaseTransform
+	end
 
-		if Animator and not Animator.Enabled and Animator.Motor.Parent then
-			Animator.Motor.Transform = Animator.BaseTransform
-		end
+	local Animator = GetConfig(Config, Existing)
+	Wheel.Animator = Animator
+
+	if Animator and not Animator.Enabled and Animator.Motor.Parent then
+		Animator.Motor.Transform = Animator.BaseTransform
 	end
 end
 
-function WheelAnimator.Reset(Data, Index)
-	local Animator = Data.Motors[Index]
+function WheelAnimator.Reset(Wheel)
+	local Animator = Wheel.Animator
 	if Animator and Animator.Motor.Parent then
 		Animator.Motor.Transform = Animator.BaseTransform
 	end
 end
 
-function WheelAnimator.Update(Data, Index, Chassis, Attachment, Compression, DeltaTime)
-	local Animator = Data.Motors[Index]
-	if not Animator or not Animator.Enabled or not Attachment.Parent then
+function WheelAnimator.Update(Wheel, DeltaTime)
+	local Animator = Wheel.Animator
+	local Attachment = Wheel.Attachment
+	local Chassis = Wheel.Chassis
+
+	if not Animator or not Animator.Enabled or not Attachment.Parent or not Chassis.Parent then
 		return
 	end
 
 	local Motor = Animator.Motor
 	if not Motor.Parent then
-		Data.Motors[Index] = nil
+		Wheel.Animator = nil
 		return
 	end
 
@@ -80,7 +85,7 @@ function WheelAnimator.Update(Data, Index, Chassis, Attachment, Compression, Del
 
 	Animator.Rotation += (LinearSpeed / Animator.Radius) * DeltaTime
 
-	local Position = CFrame.new(Animator.PositionAxis * Compression)
+	local Position = CFrame.new(Animator.PositionAxis * Wheel.Compression)
 	local Rotation = CFrame.fromAxisAngle(Animator.RotationAxis, Animator.Rotation)
 	Motor.Transform = Animator.BaseTransform
 		* Animator.PositionOffset
