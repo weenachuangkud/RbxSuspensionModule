@@ -1,6 +1,11 @@
 local Wheels = require(script.Wheels)
 local VehiclePhysics = require(script.VehiclePhysics)
 local Simulation = require(script.Simulation)
+local TypeDef = require(script.TypeDef)
+
+type WheelConfig = TypeDef.WheelConfig
+type CollectionConfig = TypeDef.CollectionConfig
+type WheelSelector = TypeDef.WheelSelector
 
 local Suspension = {}
 
@@ -20,7 +25,7 @@ function Suspension.DeInit(): boolean
 	return Simulation.Stop()
 end
 
-function Suspension.CreateWheels(Config)
+function Suspension.CreateWheels(Config: CollectionConfig): number
 	return Wheels.CreateWheels(Config)
 end
 
@@ -28,15 +33,15 @@ function Suspension.DeleteWheels(WheelsID: number): boolean
 	return Wheels.DeleteWheels(WheelsID)
 end
 
-function Suspension.CreateWheel(WheelsID: number, Key: string | number, Config): number
+function Suspension.CreateWheel(WheelsID: number, Key: WheelSelector, Config: WheelConfig): number
 	return Wheels.CreateWheel(WheelsID, Key, Config)
 end
 
-function Suspension.DeleteWheel(WheelsID: number, Selector: string | number): boolean
+function Suspension.DeleteWheel(WheelsID: number, Selector: WheelSelector): boolean
 	return Wheels.DeleteWheel(WheelsID, Selector)
 end
 
-function Suspension.UpdateWheel(WheelsID: number, Selector: string | number, Config): boolean
+function Suspension.UpdateWheel(WheelsID: number, Selector: WheelSelector, Config: WheelConfig): boolean
 	return Wheels.UpdateWheel(WheelsID, Selector, Config)
 end
 
@@ -44,7 +49,7 @@ function Suspension.SetDebugEnabled(Enabled: boolean)
 	Wheels.SetAllDebugEnabled(Enabled)
 end
 
-function Suspension.SetWheelDebugEnabled(WheelsID: number, Selector: string | number, Enabled: boolean): boolean
+function Suspension.SetWheelDebugEnabled(WheelsID: number, Selector: WheelSelector, Enabled: boolean): boolean
 	return Wheels.SetWheelDebugEnabled(WheelsID, Selector, Enabled)
 end
 
