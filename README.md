@@ -91,6 +91,8 @@ Only one simulation mode can be active. Call DeInit() before switching modes onc
 | DeleteWheel(WheelsID, Selector) | Removes one wheel by index or string key. |
 | UpdateWheel(WheelsID, Selector, Config) | Updates supported settings by index or string key. |
 | SetWheelEnabled(WheelsID, Selector, Enabled) | Enables or disables a wheel's suspension simulation. |
+| SetDebugEnabled(Enabled) | Enables or disables suspension debug visualization for every wheel. |
+| SetWheelDebugEnabled(WheelsID, Selector, Enabled) | Enables or disables debug visualization for one wheel. |
 
 Read state through Suspension.Wheels[WheelsID][Selector]. The collection exposes WheelCount. Wheel state is returned as a frozen snapshot containing Key, Attachment, VectorForce, IsGrounded, Compression, Length, Force, GroundResult and Enabled.
 
@@ -135,7 +137,7 @@ This is an additive mass prototype, not a complete custom-weight override. It do
 | Attachment | Required | Force point and ray origin. |
 | VectorForce | Required | Applies suspension force to the chassis. |
 | Motor | nil | Optional Motor6D for visual animation. |
-| WheelRadius | 1 | Physical wheel radius. Extends the ground ray and is subtracted from the hit distance; also controls visual rolling speed. |
+| WheelRadius | 1 | Physical wheel radius. Extends the raycast range and is subtracted from the hit distance; also controls visual rolling speed. It is independent of debug visualization. |
 | Direction | (0, -1, 0) | Ray direction in chassis-local space. |
 | FreeLength | 2 | Full suspension extension. |
 | MinLength | 0 | Minimum suspension length. |
@@ -147,6 +149,23 @@ This is an additive mass prototype, not a complete custom-weight override. It do
 | Enabled | true | Whether the wheel simulates. |
 
 If custom RaycastParams are supplied, configure them to exclude the vehicle. The VectorForce should apply force to the chassis and use World-relative force.
+
+## Suspension debug visualization
+
+Debug visualization is optional and independent of wheel physics. It displays the ground-check ray, its origin, and whether the cast detected ground.
+
+~~~lua
+-- Enable debug visualization for every wheel.
+Suspension.SetDebugEnabled(true)
+
+-- Enable debug visualization for one wheel.
+Suspension.SetWheelDebugEnabled(WheelsID, "LeftFront", true)
+
+-- Disable all suspension debug visuals.
+Suspension.SetDebugEnabled(false)
+~~~
+
+Debug visuals do not affect ray length, WheelRadius, suspension forces, or ground detection. The implementation is kept in SuspensionDebug.luau, separate from wheel simulation and animation.
 
 ## Wheel animation
 
