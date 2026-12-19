@@ -4,7 +4,7 @@ local WheelAnimator = require(script.Parent.WheelAnimator)
 local Wheel = {}
 
 local ArrayNames = {
-	"Attachments", "VectorForces", "Models", "RaycastParams", "Directions",
+	"Attachments", "VectorForces", "RaycastParams", "Directions",
 	"FreeLengths", "MinLengths", "MaxLengths", "GroundCheckHeights",
 	"Stiffnesses", "Dampings", "MaxForces", "Enabled", "IsGrounded",
 	"Compressions", "Lengths", "Forces", "GroundResults", "Motors",
@@ -39,8 +39,21 @@ function Wheel.CreateCollection(Config)
 	assert(type(Config.Wheels) == "table", "Config.Wheels must be a table")
 
 	local Data = NewCollection(Config)
-	for Key, WheelConfig in Config.Wheels do
-		Wheel.Create(Data, Key, WheelConfig)
+	local Keys = {}
+
+	for Key in Config.Wheels do
+		Keys[#Keys + 1] = Key
+	end
+
+	table.sort(Keys, function(A, B)
+		if type(A) == type(B) then
+			return A < B
+		end
+		return type(A) == "number"
+	end)
+
+	for _, Key in Keys do
+		Wheel.Create(Data, Key, Config.Wheels[Key])
 	end
 
 	return Data
@@ -62,7 +75,6 @@ function Wheel.Create(Data, Key, Config)
 	Data.KeyToIndex[Key] = Index
 	Data.Attachments[Index] = Config.Attachment
 	Data.VectorForces[Index] = Config.VectorForce
-	Data.Models[Index] = Config.Model
 	local Params = Config.RaycastParams
 	if not Params then
 		Params = RaycastParams.new()
