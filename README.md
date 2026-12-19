@@ -89,7 +89,8 @@ Only one simulation mode can be active. Call DeInit() before switching modes onc
 | DeleteWheels(WheelsID) | Removes a collection and clears its forces. |
 | CreateWheel(WheelsID, Key, Config) | Adds a wheel and returns its current index. |
 | DeleteWheel(WheelsID, Selector) | Removes one wheel by index or string key. |
-| UpdateWheel(WheelsID, Selector, Config) | Updates supported settings by index or string key. |
+| UpdateWheel(WheelsID, Selector, Config) | Updates supported wheel settings by index or string key. |
+| UpdateFriction(WheelsID, Config) | Updates chassis-level lateral grip settings for a collection. |
 | SetWheelEnabled(WheelsID, Selector, Enabled) | Enables or disables a wheel's suspension simulation. |
 | SetDebugEnabled(Enabled) | Enables or disables suspension debug visualization for every wheel. |
 | SetWheelDebugEnabled(WheelsID, Selector, Enabled) | Enables or disables debug visualization for one wheel. |
@@ -189,9 +190,30 @@ When a Motor6D is supplied, WheelAnimator rotates it using Motor6D.Transform and
 
 Animation is visual only. Use HingeConstraints when wheels need actual physical rotation or collision behavior. Motor6D.Transform does not replicate, so run visual animation on the appropriate client.
 
+## Lateral grip
+
+Raycast wheels do not get physical tire friction from Roblox, so the collection calculates lateral grip at each grounded wheel contact point. Each wheel uses the chassis velocity at its contact position and the wheel attachment's right vector projected onto the ground plane. This lets each contact resist both sideways movement and chassis rotation. The maximum impulse is `SideGrip * WheelLoad * DeltaTime`. `SideStiffness` is a 0–1 correction factor that controls how much lateral velocity is removed per simulation step. All wheel impulses are calculated before any are applied, so each calculation uses the same pre-impulse velocities. This is a simplified lateral tire model; it does not simulate longitudinal grip, braking, or drivetrain torque.
+
+Configure lateral grip on `CreateWheels`, not on individual wheel entries:
+
+~~~lua
+local WheelsID = Suspension.CreateWheels({
+    Chassis = Chassis,
+    Wheels = WheelConfigs,
+
+    Friction = {
+        Enabled = true,
+        SideGrip = 1.0,
+        SideStiffness = 0.5,
+    },
+})
+~~~
+
+Lateral grip defaults to enabled with `SideGrip = 1` and `SideStiffness = 0.5`. `SideStiffness` is clamped between 0 and 1. Disable grip with `Friction = { Enabled = false }`, or update it later with `Suspension.UpdateFriction(WheelsID, { SideGrip = 2 })`.
+
 ## Current limitations
 
 - Only raycast suspension is implemented.
-- Friction, tire traction, steering, braking, and drivetrain forces are outside this module.
+- Longitudinal tire traction, steering, braking, and drivetrain forces are outside this module.
 - InitParallel() is not implemented yet. It validates the worker count and reports that Actor-based parallel execution is unavailable; it does not silently fall back to serial execution.
 - Native SpringConstraint integration and hybrid mode are future work.

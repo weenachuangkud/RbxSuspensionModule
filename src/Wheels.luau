@@ -7,6 +7,7 @@ type CollectionConfig = TypeDef.CollectionConfig
 type CollectionData = TypeDef.CollectionData
 type WheelSelector = TypeDef.WheelSelector
 type WheelData = TypeDef.WheelData
+type FrictionConfig = TypeDef.FrictionConfig
 type WheelReadData = TypeDef.WheelReadData
 type WheelConfigMap = TypeDef.WheelConfigMap
 type AnimatorData = TypeDef.AnimatorData
@@ -54,7 +55,6 @@ function Wheels.Create(Chassis: BasePart, Config: WheelConfig, Key: string | num
 		MaxForce = math.max(Config.MaxForce or math.huge, 0),
 		Enabled = Config.Enabled ~= false,
 		DebugEnabled = false,
-
 		IsGrounded = false,
 		Compression = 0,
 		Length = FreeLength,
@@ -279,7 +279,6 @@ function Wheels.Destroy(Data: WheelData)
 		Data.CreatedForceAttachment:Destroy()
 		Data.CreatedForceAttachment = nil
 	end
-
 	WheelAnimator.Reset(Data)
 	Data.Destroyed = true
 end
@@ -355,10 +354,14 @@ function Wheels.CreateWheels(Config: CollectionConfig): number
 	assert(Config.Chassis and Config.Chassis:IsA("BasePart"), "Config.Chassis must be a BasePart")
 	assert(type(Config.Wheels) == "table", "Config.Wheels must be a table")
 
+	local FrictionConfig = Config.Friction
 	local Data: CollectionData = {
 		Chassis = Config.Chassis,
 		Wheels = {},
 		Count = 0,
+		FrictionEnabled = not (FrictionConfig and FrictionConfig.Enabled == false),
+		SideGrip = math.max(FrictionConfig and FrictionConfig.SideGrip or 1, 0),
+		SideStiffness = math.clamp(FrictionConfig and FrictionConfig.SideStiffness or 0.5, 0, 1),
 	}
 
 	local Keys: {WheelSelector} = {}
@@ -395,6 +398,19 @@ function Wheels.DeleteWheels(WheelsID: number): boolean
 	end
 	Collections[WheelsID] = nil
 	return true
+end
+
+function Wheels.UpdateFriction(WheelsID: number, Config: FrictionConfig)
+	local Data = GetCollection(WheelsID)
+	if Config.Enabled ~= nil then
+		Data.FrictionEnabled = Config.Enabled
+	end
+	if Config.SideGrip ~= nil then
+		Data.SideGrip = math.max(Config.SideGrip, 0)
+	end
+	if Config.SideStiffness ~= nil then
+		Data.SideStiffness = math.clamp(Config.SideStiffness, 0, 1)
+	end
 end
 
 function Wheels.CreateWheel(WheelsID: number, Key: WheelSelector, Config: WheelConfig): number
@@ -477,11 +493,67 @@ function Wheels.GetViews()
 	})
 end
 
+local function ApplyCollectionSideGrip(Data: CollectionData)
+	local Chassis = Data.Chassis
+	local TotalNormalLoad = 0
+
+	for _, Wheel in Data.Wheels do
+		local Result = Wheel.GroundResult
+		if Wheel.Enabled and Wheel.IsGrounded and Result then
+			TotalNormalLoad += math.max(Wheel.Force:Dot(Result.Normal), 0)
+		end
+	end
+
+	local AssemblyMass = Chassis.AssemblyMass
+	if not Data.FrictionEnabled or TotalNormalLoad <= 0 or AssemblyMass <= 0 then
+		for _, Wheel in Data.Wheels do
+			if Wheel.VectorForce.Parent then
+				Wheel.VectorForce.Force = Wheel.Force
+			end
+		end
+		return
+	end
+
+	for _, Wheel in Data.Wheels do
+		local FrictionForce = Vector3.zero
+		local Result = Wheel.GroundResult
+
+		if Wheel.Enabled and Wheel.IsGrounded and Result then
+			local Load = math.max(Wheel.Force:Dot(Result.Normal), 0)
+			if Load > 0 then
+				-- Match the original wheel implementation: damp lateral velocity
+				-- along the chassis' right axis, with force applied at each wheel.
+				local SideDirection = Chassis.CFrame.RightVector
+				SideDirection -= Result.Normal * SideDirection:Dot(Result.Normal)
+
+				if SideDirection.Magnitude >= 0.001 then
+					SideDirection = SideDirection.Unit
+
+					local Velocity = Chassis:GetVelocityAtPosition(Wheel.ForceAttachment.WorldPosition)
+					local SideVelocity = Velocity:Dot(SideDirection)
+					local WheelMass = AssemblyMass * (Load / TotalNormalLoad)
+
+					local DesiredForce = -SideVelocity * WheelMass * Data.SideStiffness
+					local MaximumForce = Data.SideGrip * Load
+					local SideForce = math.clamp(DesiredForce, -MaximumForce, MaximumForce)
+
+					FrictionForce = SideDirection * SideForce
+				end
+			end
+		end
+
+		if Wheel.VectorForce.Parent then
+			Wheel.VectorForce.Force = Wheel.Force + FrictionForce
+		end
+	end
+end
+
 function Wheels.UpdateCollections(DeltaTime: number)
 	for _, Collection in Collections do
 		local Chassis = Collection.Chassis
 		if Chassis and Chassis.Parent then
 			Wheels.UpdateAll(Collection.Wheels, DeltaTime)
+			ApplyCollectionSideGrip(Collection)
 		end
 	end
 end
