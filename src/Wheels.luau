@@ -127,7 +127,7 @@ local function Step(Data: WheelData)
 	)
 
 	Data.GroundResult = Result
-	SuspensionDebug.Update(Data, Origin, Origin + CastDirection)
+	SuspensionDebug.Update(Data, Origin, Direction)
 
 	if not Result then
 		Data.IsGrounded = false
