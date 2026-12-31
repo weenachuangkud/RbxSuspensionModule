@@ -68,6 +68,7 @@ export type InternalWheel = {
 	Force: VectorForce,
 	OwnsForce: boolean,
 	Override: WheelOverride,
+	DebugHandles: { Ray: LineHandleAdornment, Wheel: CylinderHandleAdornment }?,
 	State: WheelState,
 }
 
