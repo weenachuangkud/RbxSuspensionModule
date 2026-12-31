@@ -67,6 +67,19 @@ local function clearParkedHold(wheel: InternalWheel)
 	wheel.ParkedHoldLocalPoint = nil
 end
 
+local function transferParkedHold(wheel: InternalWheel, newPart: BasePart)
+	local oldPart = wheel.ParkedHoldPart
+	local localPoint = wheel.ParkedHoldLocalPoint
+	if oldPart == nil or localPoint == nil or not oldPart.Anchored or not newPart.Anchored then
+		clearParkedHold(wheel)
+		return
+	end
+
+	local worldPoint = oldPart.CFrame:PointToWorldSpace(localPoint)
+	wheel.ParkedHoldPart = newPart
+	wheel.ParkedHoldLocalPoint = newPart.CFrame:PointToObjectSpace(worldPoint)
+end
+
 local function getGroundAxes(forward: Vector3, right: Vector3, normal: Vector3, up: Vector3, steerAngle: number): (Vector3, Vector3)
 	local groundForward = forward - normal * forward:Dot(normal)
 	local groundRight = right - normal * right:Dot(normal)
@@ -227,8 +240,15 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 		local grounded = result ~= nil
 		if not grounded then
 			clearParkedHold(wheel)
+			wheel.SmoothedNormal = nil
 		end
-		local normal = if result then result.Normal else up
+		local normal = up
+		if result then
+			local hitNormal = result.Normal
+			local previousNormal = wheel.SmoothedNormal
+			normal = if previousNormal then previousNormal:Lerp(hitNormal, 1 - math.exp(-15 * deltaTime)).Unit else hitNormal
+			wheel.SmoothedNormal = normal
+		end
 		local material = if result then result.Material else nil
 
 		local verticalSpeed = 0
@@ -259,7 +279,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 
 			local hitResult = result :: RaycastResult
 			local contactPart = hitResult.Instance :: BasePart
-			local contactPoint = if castType == "Shape" then origin + down * hitDistance else hitResult.Position
+			local contactPoint = if castType == "Ray" then hitResult.Position else origin + down * hitDistance
 			local chassisVelocity = chassis:GetVelocityAtPosition(contactPoint)
 			local surfaceVelocity = contactPart:GetVelocityAtPosition(contactPoint)
 			local relativeVelocity = chassisVelocity - surfaceVelocity
@@ -274,7 +294,10 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			)
 
 			local parkedHoldConditions = brake == 1 and throttle == 0
-			if wheel.ParkedHoldPart and (wheel.ParkedHoldPart ~= contactPart or not parkedHoldConditions) then
+			if wheel.ParkedHoldPart and wheel.ParkedHoldPart ~= contactPart then
+				transferParkedHold(wheel, contactPart)
+			end
+			if wheel.ParkedHoldPart and not parkedHoldConditions then
 				clearParkedHold(wheel)
 			end
 
@@ -459,6 +482,9 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 			OwnsForce = ownsForce,
 			Name = preparedWheel.Name,
 			Override = preparedWheel.Override,
+			ParkedHoldPart = nil,
+			ParkedHoldLocalPoint = nil,
+			SmoothedNormal = nil,
 			CastShapePart = nil,
 			CastShapeSource = nil,
 			State = {
