@@ -308,7 +308,7 @@ All of these can also be changed per wheel, except `Debug`.
 | `BrakeTorque` | 700 | Brake power per wheel |
 | `MaxSteerAngle` | 30 | Turning angle in degrees |
 | `MaxSpeed` | 80 | Engine stops pushing above this speed |
-| `Debug` | false | Shows rays and wheels (whole vehicle) |
+| `Debug` | false | Shows the red cast line and the blue sphere or shape (whole vehicle) |
 
 ## Cast types
 
@@ -316,7 +316,7 @@ All of these can also be changed per wheel, except `Debug`.
 
 For a sphere, `CastRadius` defaults to the wheel's `WheelRadius`. It must be greater than zero and no larger than `WheelRadius`.
 
-For a shape, set `CastShape` to a `BasePart`. The module makes a private copy for each wheel and turns it with the wheel, including steering. You can set these values in `WheelOverrides` too.
+For a shape, set `CastShape` to an Archivable `BasePart`. The module makes a private copy for each wheel and turns its X axis with the wheel axle, including steering. You can set these values in `WheelOverrides` too.
 
 ```lua
 settings.CastType = "Sphere"
