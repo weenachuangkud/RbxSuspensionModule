@@ -23,7 +23,7 @@ local function getWheelSettings(settings: Types.Settings, override: Types.WheelO
 	return merged
 end
 
-local function getRaycastParams(chassis: BasePart): RaycastParams
+local function getRaycastParams(chassis: BasePart, extraExcluded: Instance?): RaycastParams
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local excluded: { Instance } = { chassis }
@@ -37,6 +37,7 @@ local function getRaycastParams(chassis: BasePart): RaycastParams
 			table.insert(excluded, character)
 		end
 	end
+	if extraExcluded then table.insert(excluded, extraExcluded) end
 	params.FilterDescendantsInstances = excluded
 	params.RespectCanCollide = true
 	return params
@@ -213,7 +214,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			shapeFrame = frame + up * extent
 			local castShape = getCastShape(wheel, source)
 			castShape.CFrame = shapeFrame
-			result = workspace:Shapecast(castShape, down * rayLength, params)
+			result = workspace:Shapecast(castShape, down * rayLength, getRaycastParams(chassis, source))
 		else
 			clearCastShape(wheel)
 			result = workspace:Raycast(origin, down * rayLength, params)
