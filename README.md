@@ -2,7 +2,7 @@
 
 A suspension system for Roblox vehicles. You can use it instead of `SpringConstraint`.
 
-Each wheel is an `Attachment` on your chassis. The module shoots a ray down from it, then pushes the chassis with a `VectorForce`.
+Each wheel is an `Attachment` on your chassis. The module casts down from it using a ray, sphere or shape, then pushes the chassis with a `VectorForce`.
 
 The module does **not** read player input, handle seats or set network ownership. Your own scripts do that.
 
@@ -297,6 +297,9 @@ All of these can also be changed per wheel, except `Debug`.
 | `MaxLength` | 3 | How far down the wheel can reach |
 | `MaxForce` | no limit | Strongest push from the spring |
 | `WheelRadius` | 1 | Wheel size |
+| `CastType` | `"Ray"` | Cast method: `"Ray"`, `"Sphere"` or `"Shape"` |
+| `CastRadius` | `WheelRadius` | Sphere radius; must be positive and no larger than `WheelRadius` |
+| `CastShape` | `nil` | A `BasePart` used when `CastType` is `"Shape"` |
 | `LateralFriction` | 10 | How fast sideways sliding is stopped |
 | `LongitudinalFriction` | 0.5 | Slowing down while rolling |
 | `LateralGrip` | 1.2 | Most sideways force before sliding |
@@ -306,6 +309,25 @@ All of these can also be changed per wheel, except `Debug`.
 | `MaxSteerAngle` | 30 | Turning angle in degrees |
 | `MaxSpeed` | 80 | Engine stops pushing above this speed |
 | `Debug` | false | Shows rays and wheels (whole vehicle) |
+
+## Cast types
+
+`CastType` is `"Ray"` by default. `"Sphere"` uses a sphere cast, and `"Shape"` uses a `BasePart` shape cast.
+
+For a sphere, `CastRadius` defaults to the wheel's `WheelRadius`. It must be greater than zero and no larger than `WheelRadius`.
+
+For a shape, set `CastShape` to a `BasePart`. The module makes a private copy for each wheel and turns it with the wheel, including steering. You can set these values in `WheelOverrides` too.
+
+```lua
+settings.CastType = "Sphere"
+settings.CastRadius = 0.8
+
+-- Or use a part as the cast shape:
+settings.CastType = "Shape"
+settings.CastShape = workspace.WheelCastShape
+```
+
+All cast types use the same suspension length on flat ground. Debug mode keeps the red cast line and shows a blue sphere or shape for the selected cast type.
 
 ## Multiplayer
 
