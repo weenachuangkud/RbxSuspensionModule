@@ -63,7 +63,7 @@ function Settings.validateOverride(override: Types.WheelOverride)
 		if key == "CastType" then
 			assert(value == "Ray" or value == "Sphere" or value == "Shape", "CastType override must be Ray, Sphere or Shape")
 		elseif key == "CastShape" then
-			assert(value == nil or (typeof(value) == "Instance" and value:IsA("BasePart")), "CastShape override must be a BasePart")
+			assert(value == nil or (typeof(value) == "Instance" and value:IsA("BasePart") and value.Archivable), "CastShape override must be an Archivable BasePart")
 		elseif key == "Steered" or key == "Driven" or key == "LimitsEnabled" then
 			assert(type(value) == "boolean", key .. " override must be a boolean")
 		elseif key == "Throttle" or key == "Steer" then
@@ -85,7 +85,7 @@ function Settings.validate(settings: Types.Settings)
 
 	assert(settings.CastType == "Ray" or settings.CastType == "Sphere" or settings.CastType == "Shape", "CastType must be Ray, Sphere or Shape")
 	validateNumber("CastRadius", settings.CastRadius or settings.WheelRadius, 1e-6, settings.WheelRadius)
-	assert(settings.CastShape == nil or (typeof(settings.CastShape) == "Instance" and settings.CastShape:IsA("BasePart")), "CastShape must be a BasePart")
+	assert(settings.CastShape == nil or (typeof(settings.CastShape) == "Instance" and settings.CastShape:IsA("BasePart") and settings.CastShape.Archivable), "CastShape must be an Archivable BasePart")
 	assert(settings.CastType ~= "Shape" or settings.CastShape ~= nil, "CastShape is required when CastType is Shape")
 	assert(type(settings.LimitsEnabled) == "boolean", "LimitsEnabled must be a boolean")
 	assert(type(settings.Debug) == "boolean", "Debug must be a boolean")
@@ -100,7 +100,7 @@ function Settings.validate(settings: Types.Settings)
 		if override.CastRadius ~= nil then validateNumber("CastRadius override", override.CastRadius, 1e-6, effectiveWheelRadius) end
 		local effectiveCastType = override.CastType or settings.CastType
 		local effectiveCastShape = override.CastShape or settings.CastShape
-		assert(effectiveCastType ~= "Shape" or effectiveCastShape ~= nil, "CastShape is required when CastType is Shape")
+		assert(effectiveCastType ~= "Shape" or (effectiveCastShape ~= nil and effectiveCastShape.Archivable), "CastShape must be an Archivable BasePart when CastType is Shape")
 		local minLength = override.MinLength or settings.MinLength
 		local maxLength = override.MaxLength or settings.MaxLength
 		assert(minLength <= maxLength, "MinLength override cannot exceed MaxLength")
