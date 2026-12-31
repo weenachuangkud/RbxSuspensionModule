@@ -98,7 +98,13 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			verticalSpeed = chassis:GetVelocityAtPosition(origin):Dot(up)
 		end
 
-		local steerAngle = if wheel.Override.Steered then -vehicle.Steer * math.rad(wheelSettings.MaxSteerAngle) else 0
+		local wheelThrottle = wheel.Override.Throttle
+		local wheelSteer = wheel.Override.Steer
+		local wheelBrake = wheel.Override.Brake
+		local throttle = if wheelThrottle ~= nil then wheelThrottle else vehicle.Throttle
+		local steer = if wheelSteer ~= nil then wheelSteer else vehicle.Steer
+		local brake = if wheelBrake ~= nil then wheelBrake else vehicle.Brake
+		local steerAngle = if wheel.Override.Steered == true then -steer * math.rad(wheelSettings.MaxSteerAngle) else 0
 		local load = 0
 		local tireForce = Vector3.zero
 		if grounded then
@@ -124,8 +130,8 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 				normal,
 				load,
 				massPerWheel,
-				vehicle.Throttle,
-				vehicle.Brake,
+				throttle,
+				brake,
 				wheel.Override.Driven == true,
 				steerAngle,
 				up,
@@ -191,6 +197,7 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 	assert(type(wheels) == "table" and #wheels > 0, "at least one wheel Attachment is required")
 
 	local preparedWheels: { { Attachment: Attachment, Name: string, Override: Types.WheelOverride } } = {}
+	local seenAttachments: { [Attachment]: boolean } = {}
 	for _, wheelInput in wheels do
 		local attachment: Attachment
 		local wheelName: string
@@ -207,6 +214,9 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 			attachment = wheelConfig.Attachment
 			wheelName = wheelConfig.Name or attachment.Name
 		end
+
+		assert(not seenAttachments[attachment], "the same wheel Attachment cannot be listed more than once")
+		seenAttachments[attachment] = true
 
 		local override = settings.WheelOverrides[wheelName] or {}
 		local mergedMinLength = override.MinLength or settings.MinLength
@@ -299,6 +309,22 @@ function Simulation.update(update: Types.UpdateData)
 			SettingsModule.validateOverride(override)
 		end
 	end
+	if update.ClearOverrides ~= nil then
+		assert(type(update.ClearOverrides) == "table", "ClearOverrides must be a table")
+		for wheelName, fields in update.ClearOverrides do
+			assert(type(wheelName) == "string", "ClearOverrides keys must be strings")
+			assert(type(fields) == "table", "ClearOverrides values must be arrays of field names")
+			for _, field in fields do
+				assert(type(field) == "string", "ClearOverrides field names must be strings")
+				local valid = field == "Steered" or field == "Driven" or field == "Throttle" or field == "Steer" or field == "Brake"
+					or field == "DriveTorque" or field == "BrakeTorque" or field == "MaxSteerAngle" or field == "MaxSpeed"
+					or field == "LateralFriction" or field == "LongitudinalFriction" or field == "Stiffness" or field == "Damping"
+					or field == "FreeLength" or field == "LimitsEnabled" or field == "MinLength" or field == "MaxLength"
+					or field == "MaxForce" or field == "WheelRadius" or field == "LateralGrip" or field == "LongitudinalGrip"
+				assert(valid, "Unknown wheel override field: " .. field)
+			end
+		end
+	end
 
 	local vehicle = vehicles[update.ID]
 	if not vehicle then
@@ -306,21 +332,28 @@ function Simulation.update(update: Types.UpdateData)
 	end
 
 	local stagedOverrides: { { Wheel: InternalWheel, Override: Types.WheelOverride } } = {}
-	if update.WheelOverrides then
-		for wheelName, override in update.WheelOverrides do
-			for _, wheel in vehicle.Wheels do
-				if wheel.Name == wheelName then
-					local merged = SettingsModule.mergeOverride(wheel.Override, override)
-					local minLength = merged.MinLength or vehicle.Settings.MinLength
-					local maxLength = merged.MaxLength or vehicle.Settings.MaxLength
-					assert(minLength <= maxLength, "MinLength override cannot exceed MaxLength")
-					table.insert(stagedOverrides, {
-						Wheel = wheel,
-						Override = merged,
-					})
-				end
+	for _, wheel in vehicle.Wheels do
+		local merged = table.clone(wheel.Override)
+		local clearFields = if update.ClearOverrides then update.ClearOverrides[wheel.Name] else nil
+		if clearFields then
+			for _, field in clearFields do
+				(merged :: any)[field] = nil
 			end
 		end
+		local newFields = if update.WheelOverrides then update.WheelOverrides[wheel.Name] else nil
+		if newFields then
+			for field, value in newFields do
+				(merged :: any)[field] = value
+			end
+		end
+		SettingsModule.validateOverride(merged)
+		local minLength = merged.MinLength or vehicle.Settings.MinLength
+		local maxLength = merged.MaxLength or vehicle.Settings.MaxLength
+		assert(minLength <= maxLength, "MinLength override cannot exceed MaxLength")
+		table.insert(stagedOverrides, {
+			Wheel = wheel,
+			Override = merged,
+		})
 	end
 
 	if update.Throttle ~= nil then
