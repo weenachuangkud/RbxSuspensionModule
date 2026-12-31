@@ -106,7 +106,7 @@ local function getParkedHoldForce(
 
 	local holdPoint = part.CFrame:PointToWorldSpace(storedPoint)
 	local offset = holdPoint - contactPoint
-	local tangentOffset = offset - (offset:Dot(part.CFrame.UpVector)) * part.CFrame.UpVector
+	local tangentOffset = offset - normal * offset:Dot(normal)
 	local desiredForce = mass * (tangentOffset * 60 - tangentVelocity * 15)
 
 	local lateral = desiredForce:Dot(groundRight)
@@ -213,22 +213,18 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 				steerAngle
 			)
 
-			local shouldStartParkedHold = brake == 1 and throttle == 0 and groundSpeed < 0.5
-			if wheel.ParkedHoldPart and wheel.ParkedHoldPart ~= contactPart then
+			local parkedHoldConditions = brake == 1 and throttle == 0
+			if wheel.ParkedHoldPart and (wheel.ParkedHoldPart ~= contactPart or not parkedHoldConditions) then
 				clearParkedHold(wheel)
 			end
 
-			if not shouldStartParkedHold and wheel.ParkedHoldPart == nil then
-				clearParkedHold(wheel)
-			elseif not shouldStartParkedHold and wheel.ParkedHoldPart ~= nil then
-				clearParkedHold(wheel)
+			local shouldStartParkedHold = parkedHoldConditions and groundSpeed < 0.5
+			if wheel.ParkedHoldPart == nil and shouldStartParkedHold then
+				wheel.ParkedHoldPart = contactPart
+				wheel.ParkedHoldLocalPoint = contactPart.CFrame:PointToObjectSpace(result.Position)
 			end
 
-			if shouldStartParkedHold and groundForward.Magnitude > 0 and groundRight.Magnitude > 0 then
-				if wheel.ParkedHoldPart == nil then
-					wheel.ParkedHoldPart = contactPart
-					wheel.ParkedHoldLocalPoint = contactPart.CFrame:PointToObjectSpace(result.Position)
-				end
+			if wheel.ParkedHoldPart == contactPart and parkedHoldConditions and groundForward.Magnitude > 0 and groundRight.Magnitude > 0 then
 				tireForce = getParkedHoldForce(
 					wheel,
 					contactPart,
@@ -236,6 +232,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 					tangentVelocity,
 					groundForward,
 					groundRight,
+					normal,
 					load,
 					massPerWheel,
 					wheelSettings.LateralGrip,
