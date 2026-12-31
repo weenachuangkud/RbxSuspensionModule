@@ -17,13 +17,8 @@ function Tire.getGroundAxes(forward: Vector3, right: Vector3, normal: Vector3, u
 		local rotation = CFrame.fromAxisAngle(up, steerAngle)
 		groundForward = rotation:VectorToWorldSpace(groundForward)
 		groundRight = rotation:VectorToWorldSpace(groundRight)
-		groundForward = groundForward - normal * groundForward:Dot(normal)
-		groundRight = groundRight - normal * groundRight:Dot(normal)
-		if groundForward.Magnitude < 1e-5 or groundRight.Magnitude < 1e-5 then
-			return Vector3.zero, Vector3.zero
-		end
-		groundForward = groundForward.Unit
-		groundRight = groundRight.Unit
+		groundForward = (groundForward - normal * groundForward:Dot(normal)).Unit
+		groundRight = (groundRight - normal * groundRight:Dot(normal)).Unit
 	end
 
 	return groundForward, groundRight
