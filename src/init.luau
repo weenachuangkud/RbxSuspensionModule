@@ -25,7 +25,7 @@ function Suspension.NewSettings(): Types.Settings
 	return Settings.new()
 end
 
-function Suspension.new(settings: Types.Settings, chassis: BasePart, wheels: { Attachment }): Types.VehicleData
+function Suspension.new(settings: Types.Settings, chassis: BasePart, wheels: { Types.WheelInput }): Types.VehicleData
 	Settings.validate(settings)
 	return Simulation.create(settings, chassis, wheels)
 end
