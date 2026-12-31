@@ -104,13 +104,7 @@ local function getParkedHoldForce(
 	lateralGrip: number,
 	longitudinalGrip: number
 ): Vector3
-	local storedPoint = wheel.ParkedHoldLocalPoint
-	if wheel.ParkedHoldPart ~= part or storedPoint == nil then
-		local localPoint = part.CFrame:PointToObjectSpace(contactPoint)
-		wheel.ParkedHoldPart = part
-		wheel.ParkedHoldLocalPoint = localPoint
-		storedPoint = localPoint
-	end
+	local storedPoint = wheel.ParkedHoldLocalPoint :: Vector3
 
 	local holdPoint = part.CFrame:PointToWorldSpace(storedPoint)
 	local offset = holdPoint - contactPoint
@@ -123,6 +117,11 @@ local function getParkedHoldForce(
 	local maxLongitudinal = load * longitudinalGrip
 	local force = groundRight * math.clamp(lateral, -maxLateral, maxLateral)
 		+ groundForward * math.clamp(longitudinal, -maxLongitudinal, maxLongitudinal)
+
+	local exceeded = math.abs(lateral) > maxLateral or math.abs(longitudinal) > maxLongitudinal
+	if exceeded then
+		wheel.ParkedHoldLocalPoint = part.CFrame:PointToObjectSpace(contactPoint)
+	end
 
 	return force
 end
