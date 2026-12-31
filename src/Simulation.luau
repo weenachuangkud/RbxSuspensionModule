@@ -67,33 +67,6 @@ local function clearParkedHold(wheel: InternalWheel)
 	wheel.ParkedHoldLocalPoint = nil
 end
 
-local function getGroundAxes(forward: Vector3, right: Vector3, normal: Vector3, up: Vector3, steerAngle: number): (Vector3, Vector3)
-	local groundForward = forward - normal * forward:Dot(normal)
-	local groundRight = right - normal * right:Dot(normal)
-
-	if groundForward.Magnitude < 1e-5 or groundRight.Magnitude < 1e-5 then
-		return Vector3.zero, Vector3.zero
-	end
-
-	groundForward = groundForward.Unit
-	groundRight = groundRight.Unit
-
-	if steerAngle ~= 0 then
-		local rotation = CFrame.fromAxisAngle(up, steerAngle)
-		groundForward = rotation:VectorToWorldSpace(groundForward)
-		groundRight = rotation:VectorToWorldSpace(groundRight)
-		groundForward = groundForward - normal * groundForward:Dot(normal)
-		groundRight = groundRight - normal * groundRight:Dot(normal)
-		if groundForward.Magnitude < 1e-5 or groundRight.Magnitude < 1e-5 then
-			return Vector3.zero, Vector3.zero
-		end
-		groundForward = groundForward.Unit
-		groundRight = groundRight.Unit
-	end
-
-	return groundForward, groundRight
-end
-
 local function getShapeFrame(position: Vector3, chassis: BasePart, steerAngle: number): CFrame
 	local up = chassis.CFrame.UpVector
 	local axle = CFrame.fromAxisAngle(up, steerAngle):VectorToWorldSpace(chassis.CFrame.RightVector).Unit
@@ -148,14 +121,8 @@ local function getParkedHoldForce(
 	local longitudinal = desiredForce:Dot(groundForward)
 	local maxLateral = load * lateralGrip
 	local maxLongitudinal = load * longitudinalGrip
-	local exceeded = math.abs(lateral) > maxLateral or math.abs(longitudinal) > maxLongitudinal
-
 	local force = groundRight * math.clamp(lateral, -maxLateral, maxLateral)
 		+ groundForward * math.clamp(longitudinal, -maxLongitudinal, maxLongitudinal)
-
-	if exceeded then
-		wheel.ParkedHoldLocalPoint = part.CFrame:PointToObjectSpace(contactPoint)
-	end
 
 	return force
 end
@@ -244,10 +211,8 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 		end
 
 		local wheelThrottle = wheel.Override.Throttle
-		local wheelSteer = wheel.Override.Steer
 		local wheelBrake = wheel.Override.Brake
 		local throttle = if wheelThrottle ~= nil then wheelThrottle else vehicle.Throttle
-		local steer = if wheelSteer ~= nil then wheelSteer else vehicle.Steer
 		local brake = if wheelBrake ~= nil then wheelBrake else vehicle.Brake
 		local load = 0
 		local tireForce = Vector3.zero
@@ -272,7 +237,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			local relativeVelocity = chassisVelocity - surfaceVelocity
 			local tangentVelocity = relativeVelocity - normal * relativeVelocity:Dot(normal)
 			local groundSpeed = tangentVelocity.Magnitude
-			local groundForward, groundRight = getGroundAxes(
+			local groundForward, groundRight = Tire.getGroundAxes(
 				chassis.CFrame.LookVector,
 				chassis.CFrame.RightVector,
 				normal,
@@ -386,7 +351,6 @@ function Simulation.deinit()
 end
 
 function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: { Types.WheelInput }): Types.VehicleData
-	SettingsModule.validate(settings)
 	assert(typeof(chassis) == "Instance" and chassis:IsA("BasePart"), "chassis must be a BasePart")
 	assert(type(wheels) == "table" and #wheels > 0, "at least one wheel Attachment is required")
 
@@ -413,15 +377,6 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 		seenAttachments[attachment] = true
 
 		local override = settings.WheelOverrides[wheelName] or {}
-		local effective = table.clone(settings)
-		for key, value in override do (effective :: any)[key] = value end
-		assert(effective.CastType ~= "Shape" or effective.CastShape ~= nil, "CastShape is required when CastType is Shape")
-		local effectiveRadius = effective.CastRadius or effective.WheelRadius
-		assert(effectiveRadius > 0 and effectiveRadius <= effective.WheelRadius, "CastRadius must be positive and no larger than WheelRadius")
-		local mergedMinLength = override.MinLength or settings.MinLength
-		local mergedMaxLength = override.MaxLength or settings.MaxLength
-		assert(mergedMinLength <= mergedMaxLength, "MinLength override cannot exceed MaxLength")
-
 		table.insert(preparedWheels, {
 			Attachment = attachment,
 			Name = wheelName,
