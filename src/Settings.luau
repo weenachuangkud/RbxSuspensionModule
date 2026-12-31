@@ -13,6 +13,9 @@ local DEFAULTS: Types.Settings = {
 	MaxLength = 3,
 	MaxForce = math.huge,
 	WheelRadius = 1,
+	CastType = "Ray",
+	CastRadius = nil,
+	CastShape = nil,
 	LateralFriction = 10,
 	LongitudinalFriction = 0.5,
 	LateralGrip = 1.2,
@@ -57,13 +60,17 @@ end
 
 function Settings.validateOverride(override: Types.WheelOverride)
 	for key, value in override do
-		if key == "Steered" or key == "Driven" or key == "LimitsEnabled" then
+		if key == "CastType" then
+			assert(value == "Ray" or value == "Sphere" or value == "Shape", "CastType override must be Ray, Sphere or Shape")
+		elseif key == "CastShape" then
+			assert(value == nil or (typeof(value) == "Instance" and value:IsA("BasePart")), "CastShape override must be a BasePart")
+		elseif key == "Steered" or key == "Driven" or key == "LimitsEnabled" then
 			assert(type(value) == "boolean", key .. " override must be a boolean")
 		elseif key == "Throttle" or key == "Steer" then
 			validateNumber(key .. " override", value, -1, 1)
 		elseif key == "Brake" then
 			validateNumber(key .. " override", value, 0, 1)
-		elseif key == "Stiffness" or key == "Damping" or key == "FreeLength" or key == "MinLength" or key == "MaxLength" or key == "MaxForce" or key == "WheelRadius" or key == "LateralGrip" or key == "LongitudinalGrip" or key == "DriveTorque" or key == "BrakeTorque" or key == "MaxSteerAngle" or key == "MaxSpeed" or key == "LateralFriction" or key == "LongitudinalFriction" then
+		elseif key == "Stiffness" or key == "Damping" or key == "FreeLength" or key == "MinLength" or key == "MaxLength" or key == "MaxForce" or key == "WheelRadius" or key == "LateralGrip" or key == "LongitudinalGrip" or key == "DriveTorque" or key == "BrakeTorque" or key == "MaxSteerAngle" or key == "MaxSpeed" or key == "LateralFriction" or key == "LongitudinalFriction" or key == "CastRadius" then
 			validateNumber(key .. " override", value, 0)
 		else
 			error("Unknown wheel override field: " .. tostring(key))
@@ -76,6 +83,10 @@ function Settings.validate(settings: Types.Settings)
 		validateNumber(key, (settings :: any)[key], 0)
 	end
 
+	assert(settings.CastType == "Ray" or settings.CastType == "Sphere" or settings.CastType == "Shape", "CastType must be Ray, Sphere or Shape")
+	if settings.CastRadius ~= nil then validateNumber("CastRadius", settings.CastRadius, 1e-6, settings.WheelRadius) end
+	assert(settings.CastShape == nil or (typeof(settings.CastShape) == "Instance" and settings.CastShape:IsA("BasePart")), "CastShape must be a BasePart")
+	assert(settings.CastType ~= "Shape" or settings.CastShape ~= nil, "CastShape is required when CastType is Shape")
 	assert(type(settings.LimitsEnabled) == "boolean", "LimitsEnabled must be a boolean")
 	assert(type(settings.Debug) == "boolean", "Debug must be a boolean")
 	assert(type(settings.WheelOverrides) == "table", "WheelOverrides must be a table")
@@ -85,6 +96,11 @@ function Settings.validate(settings: Types.Settings)
 		assert(type(wheelName) == "string", "WheelOverrides keys must be strings")
 		assert(type(override) == "table", "WheelOverrides values must be tables")
 		Settings.validateOverride(override)
+		local effectiveWheelRadius = override.WheelRadius or settings.WheelRadius
+		if override.CastRadius ~= nil then validateNumber("CastRadius override", override.CastRadius, 1e-6, effectiveWheelRadius) end
+		local effectiveCastType = override.CastType or settings.CastType
+		local effectiveCastShape = override.CastShape or settings.CastShape
+		assert(effectiveCastType ~= "Shape" or effectiveCastShape ~= nil, "CastShape is required when CastType is Shape")
 		local minLength = override.MinLength or settings.MinLength
 		local maxLength = override.MaxLength or settings.MaxLength
 		assert(minLength <= maxLength, "MinLength override cannot exceed MaxLength")
