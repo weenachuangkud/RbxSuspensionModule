@@ -93,7 +93,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 
 		local verticalSpeed = 0
 		if grounded then
-			verticalSpeed = (attachment:GetVelocityAtPosition(origin)):Dot(up)
+			verticalSpeed = chassis:GetVelocityAtPosition(origin):Dot(up)
 		end
 
 		local load = 0
@@ -203,8 +203,8 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 
 	for _, attachment in wheels do
 		assert(attachment:IsA("Attachment"), "wheels must contain Attachments")
-		local existing = attachment:FindFirstChildOfClass("VectorForce")
-		local force = existing
+		local existing = attachment:FindFirstChildOfClass("VectorForce") :: VectorForce?
+		local force: VectorForce? = existing
 		local ownsForce = false
 		if not force then
 			force = Instance.new("VectorForce")
