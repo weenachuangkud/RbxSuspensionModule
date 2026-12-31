@@ -6,6 +6,7 @@ export type Handles = {
 	Ray: LineHandleAdornment,
 	Sphere: SphereHandleAdornment?,
 	Shape: BasePart?,
+	ShapeSource: BasePart?,
 }
 
 local BLUE = Color3.fromRGB(40, 110, 255)
@@ -52,12 +53,12 @@ end
 
 function Debug.updateShape(handles: Handles, chassis: BasePart, source: BasePart, shapeFrame: CFrame)
 	if handles.Sphere then handles.Sphere:Destroy(); handles.Sphere = nil end
-	if not handles.Shape or handles.Shape:GetAttribute("_CastShapeSource") ~= source:GetDebugId() then
-		if handles.Shape then handles.Shape:Destroy() end
+	if not handles.Shape or handles.ShapeSource ~= source then
+		if handles.Shape then handles.Shape:Destroy(); handles.ShapeSource = nil end
 		local clone = source:Clone()
 		assert(clone, "CastShape must be Archivable")
 		for _, child in clone:GetDescendants() do child:Destroy() end
-		clone:SetAttribute("_CastShapeSource", source:GetDebugId())
+		handles.ShapeSource = source
 		clone.Anchored = true
 		clone.CanCollide = false
 		clone.CanQuery = false
