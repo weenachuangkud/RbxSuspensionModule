@@ -3,8 +3,11 @@
 local Types = require(script.Types)
 local Settings = require(script.Settings)
 local Simulation = require(script.Simulation)
+local WheelVisuals = require(script.WheelVisuals)
 
-local Suspension = {}
+local Suspension = {
+	WheelVisuals = WheelVisuals,
+}
 
 function Suspension.Init(initSettings: Types.InitSettings?)
 	local mode = if initSettings then initSettings.SimulationMode else nil
