@@ -2,6 +2,33 @@
 
 local Tire = {}
 
+function Tire.getGroundAxes(forward: Vector3, right: Vector3, normal: Vector3, up: Vector3, steerAngle: number): (Vector3, Vector3)
+	local groundForward = forward - normal * forward:Dot(normal)
+	local groundRight = right - normal * right:Dot(normal)
+
+	if groundForward.Magnitude < 1e-5 or groundRight.Magnitude < 1e-5 then
+		return Vector3.zero, Vector3.zero
+	end
+
+	groundForward = groundForward.Unit
+	groundRight = groundRight.Unit
+
+	if steerAngle ~= 0 then
+		local rotation = CFrame.fromAxisAngle(up, steerAngle)
+		groundForward = rotation:VectorToWorldSpace(groundForward)
+		groundRight = rotation:VectorToWorldSpace(groundRight)
+		groundForward = groundForward - normal * groundForward:Dot(normal)
+		groundRight = groundRight - normal * groundRight:Dot(normal)
+		if groundForward.Magnitude < 1e-5 or groundRight.Magnitude < 1e-5 then
+			return Vector3.zero, Vector3.zero
+		end
+		groundForward = groundForward.Unit
+		groundRight = groundRight.Unit
+	end
+
+	return groundForward, groundRight
+end
+
 export type Parameters = {
 	LateralFriction: number,
 	LongitudinalFriction: number,
@@ -27,22 +54,9 @@ function Tire.solve(
 	up: Vector3,
 	settings: Parameters
 ): Vector3
-	local groundForward = forward - normal * forward:Dot(normal)
-	local groundRight = right - normal * right:Dot(normal)
-
-	if groundForward.Magnitude < 1e-5 or groundRight.Magnitude < 1e-5 then
+	local groundForward, groundRight = Tire.getGroundAxes(forward, right, normal, up, steerAngle)
+	if groundForward == Vector3.zero or groundRight == Vector3.zero then
 		return Vector3.zero
-	end
-
-	groundForward = groundForward.Unit
-	groundRight = groundRight.Unit
-
-	if steerAngle ~= 0 then
-		local rotation = CFrame.fromAxisAngle(up, steerAngle)
-		groundForward = rotation:VectorToWorldSpace(groundForward)
-		groundRight = rotation:VectorToWorldSpace(groundRight)
-		groundForward = (groundForward - normal * groundForward:Dot(normal)).Unit
-		groundRight = (groundRight - normal * groundRight:Dot(normal)).Unit
 	end
 
 	local forwardSpeed = velocity:Dot(groundForward)
@@ -59,8 +73,6 @@ function Tire.solve(
 		braking = math.min(brake * settings.BrakeTorque / settings.WheelRadius, math.abs(forwardSpeed) * mass * 10)
 		if forwardSpeed > 0 then
 			braking = -braking
-		elseif forwardSpeed < 0 then
-			braking = braking
 		end
 	end
 
