@@ -100,9 +100,10 @@ local function getParkedHoldForce(
 ): Vector3
 	local storedPoint = wheel.ParkedHoldLocalPoint
 	if wheel.ParkedHoldPart ~= part or storedPoint == nil then
+		local localPoint = part.CFrame:PointToObjectSpace(contactPoint)
 		wheel.ParkedHoldPart = part
-		wheel.ParkedHoldLocalPoint = part.CFrame:PointToObjectSpace(contactPoint)
-		storedPoint = wheel.ParkedHoldLocalPoint
+		wheel.ParkedHoldLocalPoint = localPoint
+		storedPoint = localPoint
 	end
 
 	local holdPoint = part.CFrame:PointToWorldSpace(storedPoint)
@@ -201,9 +202,10 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 				load += compressionSpeed * massPerWheel / math.max(deltaTime, 1 / 240)
 			end
 
-			local contactPart = result.Instance :: BasePart
-			local chassisVelocity = chassis:GetVelocityAtPosition(result.Position)
-			local surfaceVelocity = contactPart:GetVelocityAtPosition(result.Position)
+			local hitResult = result :: RaycastResult
+			local contactPart = hitResult.Instance :: BasePart
+			local chassisVelocity = chassis:GetVelocityAtPosition(hitResult.Position)
+			local surfaceVelocity = contactPart:GetVelocityAtPosition(hitResult.Position)
 			local relativeVelocity = chassisVelocity - surfaceVelocity
 			local tangentVelocity = relativeVelocity - normal * relativeVelocity:Dot(normal)
 			local groundSpeed = tangentVelocity.Magnitude
@@ -223,14 +225,14 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			local shouldStartParkedHold = parkedHoldConditions and groundSpeed < 0.5
 			if wheel.ParkedHoldPart == nil and shouldStartParkedHold then
 				wheel.ParkedHoldPart = contactPart
-				wheel.ParkedHoldLocalPoint = contactPart.CFrame:PointToObjectSpace(result.Position)
+				wheel.ParkedHoldLocalPoint = contactPart.CFrame:PointToObjectSpace(hitResult.Position)
 			end
 
 			if wheel.ParkedHoldPart == contactPart and parkedHoldConditions and groundForward.Magnitude > 0 and groundRight.Magnitude > 0 then
 				tireForce = getParkedHoldForce(
 					wheel,
 					contactPart,
-					result.Position,
+					hitResult.Position,
 					tangentVelocity,
 					groundForward,
 					groundRight,
