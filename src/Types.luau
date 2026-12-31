@@ -1,6 +1,9 @@
 --!strict
 
 export type WheelOverride = {
+	CastType: ("Ray" | "Sphere" | "Shape")?,
+	CastRadius: number?,
+	CastShape: BasePart?,
 	Steered: boolean?,
 	Driven: boolean?,
 	Throttle: number?,
@@ -33,6 +36,9 @@ export type Settings = {
 	MaxLength: number,
 	MaxForce: number,
 	WheelRadius: number,
+	CastType: "Ray" | "Sphere" | "Shape",
+	CastRadius: number?,
+	CastShape: BasePart?,
 	LateralFriction: number,
 	LongitudinalFriction: number,
 	LateralGrip: number,
@@ -79,6 +85,12 @@ export type WheelState = {
 	Material: Enum.Material?,
 }
 
+export type DebugHandles = {
+	Ray: LineHandleAdornment,
+	Sphere: SphereHandleAdornment?,
+	Shape: BasePart?,
+}
+
 export type InternalWheel = {
 	Attachment: Attachment,
 	Name: string,
@@ -87,7 +99,9 @@ export type InternalWheel = {
 	Override: WheelOverride,
 	ParkedHoldPart: BasePart?,
 	ParkedHoldLocalPoint: Vector3?,
-	DebugHandles: { Ray: LineHandleAdornment, Wheel: CylinderHandleAdornment }?,
+	CastShapePart: BasePart?,
+	CastShapeSource: BasePart?,
+	DebugHandles: DebugHandles?,
 	State: WheelState,
 }
 
