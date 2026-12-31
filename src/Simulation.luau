@@ -145,6 +145,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 		end
 
 		wheel.State = {
+			Name = wheel.Name,
 			Grounded = grounded,
 			CurrentLength = currentLength,
 			Load = load,
@@ -186,7 +187,7 @@ function Simulation.deinit()
 	end
 end
 
-function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: { Attachment }): Types.VehicleData
+function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: { Types.WheelInput }): Types.VehicleData
 	assert(chassis:IsA("BasePart"), "chassis must be a BasePart")
 	assert(#wheels > 0, "at least one wheel Attachment is required")
 
@@ -208,9 +209,19 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 		CreatedDebug = {},
 	}
 
-	for _, attachment in wheels do
+	for _, wheelInput in wheels do
+		local attachment: Attachment
+		local wheelName: string
+		if typeof(wheelInput) == "Instance" then
+			attachment = wheelInput :: Attachment
+			wheelName = attachment.Name
+		else
+			attachment = wheelInput.Attachment
+			wheelName = wheelInput.Name or attachment.Name
+		end
 		assert(attachment:IsA("Attachment"), "wheels must contain Attachments")
-		local override = settings.WheelOverrides[attachment.Name] or {}
+		assert(typeof(wheelName) == "string", "wheel Name must be a string")
+		local override = settings.WheelOverrides[wheelName] or {}
 		local mergedMinLength = override.MinLength or settings.MinLength
 		local mergedMaxLength = override.MaxLength or settings.MaxLength
 		assert(mergedMinLength <= mergedMaxLength, "MinLength override cannot exceed MaxLength")
@@ -231,8 +242,10 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 			Attachment = attachment,
 			Force = force,
 			OwnsForce = ownsForce,
-			Override = table.clone(settings.WheelOverrides[attachment.Name] or {}),
+			Name = wheelName,
+			Override = table.clone(settings.WheelOverrides[wheelName] or {}),
 			State = {
+				Name = wheelName,
 				Grounded = false,
 				CurrentLength = settings.FreeLength,
 				Load = 0,
@@ -272,7 +285,7 @@ function Simulation.update(update: Types.UpdateData)
 	if update.WheelOverrides then
 		for wheelName, override in update.WheelOverrides do
 			for _, wheel in vehicle.Wheels do
-				if wheel.Attachment.Name == wheelName then
+				if wheel.Name == wheelName then
 					SettingsModule.validateOverride(override)
 					local merged = SettingsModule.mergeOverride(wheel.Override, override)
 					local minLength = merged.MinLength or vehicle.Settings.MinLength
