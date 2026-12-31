@@ -28,6 +28,8 @@ type Controller = {
 	Wheels: { WheelState },
 	Steer: number,
 	Connection: RBXScriptConnection?,
+	SetSteer: (self: Controller, value: number) -> (),
+	Destroy: (self: Controller) -> (),
 }
 
 local WheelVisuals = {}
@@ -53,7 +55,7 @@ local function getRaycastParams(chassis: BasePart): RaycastParams
 	return params
 end
 
-local function step(self: any, deltaTime: number)
+local function step(self: Controller, deltaTime: number)
 	local chassis = self.Chassis :: BasePart
 	if not chassis.Parent then
 		self:Destroy()
@@ -68,7 +70,9 @@ local function step(self: any, deltaTime: number)
 		local attachment = wheel.Attachment
 		local motor = wheel.Motor
 		if not attachment.Parent or not motor.Parent then
-			motor.Transform = CFrame.identity
+			if motor.Parent then
+				motor.Transform = CFrame.identity
+			end
 			continue
 		end
 
