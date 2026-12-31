@@ -23,9 +23,11 @@ type WheelState = {
 	Spin: number,
 }
 
-type WheelVisuals = {
-	SetSteer: (self: WheelVisuals, value: number) -> (),
-	Destroy: (self: WheelVisuals) -> (),
+type Controller = {
+	Chassis: BasePart,
+	Wheels: { WheelState },
+	Steer: number,
+	Connection: RBXScriptConnection?,
 }
 
 local WheelVisuals = {}
@@ -87,7 +89,7 @@ local function step(self: any, deltaTime: number)
 	end
 end
 
-function WheelVisuals.new(chassis: BasePart, wheels: { WheelConfig }): WheelVisuals
+function WheelVisuals.new(chassis: BasePart, wheels: { WheelConfig }): Controller
 	assert(RunService:IsClient(), "WheelVisuals can only be created on the client")
 	assert(typeof(chassis) == "Instance" and chassis:IsA("BasePart"), "chassis must be a BasePart")
 	assert(type(wheels) == "table" and #wheels > 0, "at least one wheel is required")
@@ -100,6 +102,7 @@ function WheelVisuals.new(chassis: BasePart, wheels: { WheelConfig }): WheelVisu
 		assert(typeof(attachment) == "Instance" and attachment:IsA("Attachment"), "wheel Attachment must be an Attachment")
 		assert(typeof(motor) == "Instance" and motor:IsA("Motor6D"), "wheel Motor must be a Motor6D")
 		assert(motor.Part0 == chassis, "wheel Motor.Part0 must be the chassis")
+		assert(motor.Part1 ~= nil, "wheel Motor.Part1 must be set to the wheel visual part")
 		assert(motor.C0 == attachment.CFrame, "wheel Motor.C0 must match Attachment.CFrame")
 		assert(motor.C1 == CFrame.identity, "wheel Motor.C1 must be identity")
 		assert(type(config.Radius) == "number" and config.Radius > 0 and config.Radius == config.Radius, "wheel Radius must be a positive number")
@@ -126,7 +129,7 @@ function WheelVisuals.new(chassis: BasePart, wheels: { WheelConfig }): WheelVisu
 		Wheels = prepared,
 		Steer = 0,
 		Connection = nil,
-	}, WheelVisuals)
+	}, WheelVisuals) :: Controller
 
 	self.Connection = RunService.PreSimulation:Connect(function(deltaTime)
 		step(self, deltaTime)
@@ -135,12 +138,12 @@ function WheelVisuals.new(chassis: BasePart, wheels: { WheelConfig }): WheelVisu
 	return self
 end
 
-function WheelVisuals:SetSteer(value: number)
+function WheelVisuals.SetSteer(self: Controller, value: number)
 	assert(type(value) == "number" and value == value and math.abs(value) <= 1, "Steer must be between -1 and 1")
 	self.Steer = value
 end
 
-function WheelVisuals:Destroy()
+function WheelVisuals.Destroy(self: Controller)
 	if self.Connection then
 		self.Connection:Disconnect()
 		self.Connection = nil
