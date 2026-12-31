@@ -53,6 +53,14 @@ local function getDebugHandles(vehicle: InternalVehicle, wheel: InternalWheel): 
 end
 
 
+local function clearDebug(wheel: InternalWheel)
+	if wheel.DebugHandles then Debug.destroy(wheel.DebugHandles); wheel.DebugHandles = nil end
+end
+
+local function clearCastShape(wheel: InternalWheel)
+	if wheel.CastShapePart then wheel.CastShapePart:Destroy(); wheel.CastShapePart = nil; wheel.CastShapeSource = nil end
+end
+
 local function clearParkedHold(wheel: InternalWheel)
 	wheel.ParkedHoldPart = nil
 	wheel.ParkedHoldLocalPoint = nil
@@ -83,6 +91,30 @@ local function getGroundAxes(forward: Vector3, right: Vector3, normal: Vector3, 
 	end
 
 	return groundForward, groundRight
+end
+
+local function getShapeFrame(position: Vector3, chassis: BasePart, steerAngle: number): CFrame
+	local up = chassis.CFrame.UpVector
+	local axle = CFrame.fromAxisAngle(up, steerAngle):VectorToWorldSpace(chassis.CFrame.RightVector).Unit
+	return CFrame.fromMatrix(position, axle, up, axle:Cross(up).Unit)
+end
+
+local function getShapeExtent(shape: BasePart, frame: CFrame, up: Vector3): number
+	local half = shape.Size * 0.5
+	return math.abs(frame.RightVector:Dot(up)) * half.X + math.abs(frame.UpVector:Dot(up)) * half.Y + math.abs(frame.LookVector:Dot(up)) * half.Z
+end
+
+local function getCastShape(wheel: InternalWheel, source: BasePart): BasePart
+	if wheel.CastShapePart and wheel.CastShapeSource == source then return wheel.CastShapePart end
+	clearCastShape(wheel)
+	local clone = source:Clone()
+	assert(clone, "CastShape must be Archivable")
+	for _, child in clone:GetDescendants() do child:Destroy() end
+	clone.Name = "_SuspensionCastShape"
+	clone.Anchored = true; clone.CanCollide = false; clone.CanQuery = false; clone.CanTouch = false; clone.Transparency = 1
+	clone.Parent = workspace
+	wheel.CastShapePart = clone; wheel.CastShapeSource = source
+	return clone
 end
 
 local function getParkedHoldForce(
@@ -164,8 +196,28 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 		local wheelSettings = getWheelSettings(settings, wheel.Override)
 		local origin = attachment.WorldPosition
 		local rayLength = wheelSettings.WheelRadius + if wheelSettings.LimitsEnabled then wheelSettings.MaxLength else wheelSettings.FreeLength
-		local direction = down * rayLength
-		local result = workspace:Raycast(origin, direction, params)
+		local castType = wheelSettings.CastType
+		local castRadius = wheelSettings.CastRadius or wheelSettings.WheelRadius
+		local steerValue = if wheel.Override.Steer ~= nil then wheel.Override.Steer else vehicle.Steer
+		local steerAngle = if wheel.Override.Steered == true then -steerValue * math.rad(wheelSettings.MaxSteerAngle) else 0
+		local castOrigin = origin
+		local shapeFrame: CFrame? = nil
+		local result: RaycastResult?
+		if castType == "Sphere" then
+			castOrigin = origin + up * castRadius
+			result = workspace:Spherecast(castOrigin, castRadius, down * rayLength, params)
+		elseif castType == "Shape" then
+			local source = wheelSettings.CastShape :: BasePart
+			local frame = getShapeFrame(origin, chassis, steerAngle)
+			local extent = getShapeExtent(source, frame, up)
+			shapeFrame = frame + up * extent
+			local castShape = getCastShape(wheel, source)
+			castShape.CFrame = shapeFrame
+			result = workspace:Shapecast(castShape, down * rayLength, params)
+		else
+			clearCastShape(wheel)
+			result = workspace:Raycast(origin, down * rayLength, params)
+		end
 		local hitDistance = if result then result.Distance else rayLength
 		local currentLength = hitDistance - wheelSettings.WheelRadius
 		local grounded = result ~= nil
@@ -186,7 +238,6 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 		local throttle = if wheelThrottle ~= nil then wheelThrottle else vehicle.Throttle
 		local steer = if wheelSteer ~= nil then wheelSteer else vehicle.Steer
 		local brake = if wheelBrake ~= nil then wheelBrake else vehicle.Brake
-		local steerAngle = if wheel.Override.Steered == true then -steer * math.rad(wheelSettings.MaxSteerAngle) else 0
 		local load = 0
 		local tireForce = Vector3.zero
 		if grounded then
