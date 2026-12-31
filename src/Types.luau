@@ -1,0 +1,86 @@
+--!strict
+
+export type WheelOverride = {
+	Steered: boolean?,
+	Driven: boolean?,
+	Stiffness: number?,
+	Damping: number?,
+	FreeLength: number?,
+	LimitsEnabled: boolean?,
+	MinLength: number?,
+	MaxLength: number?,
+	MaxForce: number?,
+	WheelRadius: number?,
+	LateralGrip: number?,
+	LongitudinalGrip: number?,
+}
+
+export type Settings = {
+	Stiffness: number,
+	Damping: number,
+	FreeLength: number,
+	LimitsEnabled: boolean,
+	MinLength: number,
+	MaxLength: number,
+	MaxForce: number,
+	WheelRadius: number,
+	LateralFriction: number,
+	LongitudinalFriction: number,
+	LateralGrip: number,
+	LongitudinalGrip: number,
+	DriveTorque: number,
+	BrakeTorque: number,
+	MaxSteerAngle: number,
+	MaxSpeed: number,
+	Debug: boolean,
+	WheelOverrides: { [string]: WheelOverride },
+}
+
+export type InitSettings = {
+	SimulationMode: ("Serial" | "Parallel")?,
+}
+
+export type VehicleData = {
+	ID: number,
+	Chassis: BasePart,
+}
+
+export type UpdateData = {
+	ID: number,
+	Throttle: number?,
+	Steer: number?,
+	Brake: number?,
+	IsActive: boolean?,
+	Debug: boolean?,
+	WheelOverrides: { [string]: WheelOverride }?,
+}
+
+export type WheelState = {
+	Grounded: boolean,
+	CurrentLength: number,
+	Load: number,
+	Normal: Vector3,
+	Material: Enum.Material?,
+}
+
+export type InternalWheel = {
+	Attachment: Attachment,
+	Force: VectorForce,
+	OwnsForce: boolean,
+	Override: WheelOverride,
+	State: WheelState,
+}
+
+export type InternalVehicle = {
+	Handle: VehicleData,
+	Settings: Settings,
+	Wheels: { InternalWheel },
+	Throttle: number,
+	Steer: number,
+	Brake: number,
+	IsActive: boolean,
+	DebugEnabled: boolean,
+	CreatedDebug: { Instance },
+}
+
+return {}
