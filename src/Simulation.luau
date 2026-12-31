@@ -52,6 +52,79 @@ local function getDebugHandles(vehicle: InternalVehicle, wheel: InternalWheel): 
 	return handles
 end
 
+
+local function clearParkedHold(wheel: InternalWheel)
+	wheel.ParkedHoldPart = nil
+	wheel.ParkedHoldLocalPoint = nil
+end
+
+local function getGroundAxes(forward: Vector3, right: Vector3, normal: Vector3, up: Vector3, steerAngle: number): (Vector3, Vector3)
+	local groundForward = forward - normal * forward:Dot(normal)
+	local groundRight = right - normal * right:Dot(normal)
+
+	if groundForward.Magnitude < 1e-5 or groundRight.Magnitude < 1e-5 then
+		return Vector3.zero, Vector3.zero
+	end
+
+	groundForward = groundForward.Unit
+	groundRight = groundRight.Unit
+
+	if steerAngle ~= 0 then
+		local rotation = CFrame.fromAxisAngle(up, steerAngle)
+		groundForward = rotation:VectorToWorldSpace(groundForward)
+		groundRight = rotation:VectorToWorldSpace(groundRight)
+		groundForward = groundForward - normal * groundForward:Dot(normal)
+		groundRight = groundRight - normal * groundRight:Dot(normal)
+		if groundForward.Magnitude < 1e-5 or groundRight.Magnitude < 1e-5 then
+			return Vector3.zero, Vector3.zero
+		end
+		groundForward = groundForward.Unit
+		groundRight = groundRight.Unit
+	end
+
+	return groundForward, groundRight
+end
+
+local function getParkedHoldForce(
+	wheel: InternalWheel,
+	part: BasePart,
+	contactPoint: Vector3,
+	tangentVelocity: Vector3,
+	groundForward: Vector3,
+	groundRight: Vector3,
+	load: number,
+	mass: number,
+	lateralGrip: number,
+	longitudinalGrip: number
+): Vector3
+	local storedPoint = wheel.ParkedHoldLocalPoint
+	if wheel.ParkedHoldPart ~= part or storedPoint == nil then
+		wheel.ParkedHoldPart = part
+		wheel.ParkedHoldLocalPoint = part.CFrame:PointToObjectSpace(contactPoint)
+		storedPoint = wheel.ParkedHoldLocalPoint
+	end
+
+	local holdPoint = part.CFrame:PointToWorldSpace(storedPoint)
+	local offset = holdPoint - contactPoint
+	local tangentOffset = offset - (offset:Dot(part.CFrame.UpVector)) * part.CFrame.UpVector
+	local desiredForce = mass * (tangentOffset * 60 - tangentVelocity * 15)
+
+	local lateral = desiredForce:Dot(groundRight)
+	local longitudinal = desiredForce:Dot(groundForward)
+	local maxLateral = load * lateralGrip
+	local maxLongitudinal = load * longitudinalGrip
+	local exceeded = math.abs(lateral) > maxLateral or math.abs(longitudinal) > maxLongitudinal
+
+	local force = groundRight * math.clamp(lateral, -maxLateral, maxLateral)
+		+ groundForward * math.clamp(longitudinal, -maxLongitudinal, maxLongitudinal)
+
+	if exceeded then
+		wheel.ParkedHoldLocalPoint = part.CFrame:PointToObjectSpace(contactPoint)
+	end
+
+	return force
+end
+
 local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 	local chassis = vehicle.Handle.Chassis
 	if not chassis.Parent then
@@ -59,6 +132,8 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 	end
 
 	if not vehicle.IsActive then
+		for _, wheel in vehicle.Wheels do
+			clearParkedHold(wheel)
 		if not vehicle.ForcesCleared then
 			for _, wheel in vehicle.Wheels do
 				wheel.Force.Force = Vector3.zero
@@ -78,6 +153,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 	for _, wheel in vehicle.Wheels do
 		local attachment = wheel.Attachment
 		if not attachment.Parent then
+			clearParkedHold(wheel)
 			wheel.Force.Force = Vector3.zero
 			continue
 		end
@@ -90,6 +166,9 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 		local hitDistance = if result then result.Distance else rayLength
 		local currentLength = hitDistance - wheelSettings.WheelRadius
 		local grounded = result ~= nil
+		if not grounded then
+			clearParkedHold(wheel)
+		end
 		local normal = if result then result.Normal else up
 		local material = if result then result.Material else nil
 
@@ -120,32 +199,75 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 				load += compressionSpeed * massPerWheel / math.max(deltaTime, 1 / 240)
 			end
 
-			local velocity = chassis:GetVelocityAtPosition(origin)
-			local forward = chassis.CFrame.LookVector
-			local right = chassis.CFrame.RightVector
-			tireForce = Tire.solve(
-				velocity,
-				forward,
-				right,
+			local contactPart = result.Instance :: BasePart
+			local chassisVelocity = chassis:GetVelocityAtPosition(result.Position)
+			local surfaceVelocity = contactPart:GetVelocityAtPosition(result.Position)
+			local relativeVelocity = chassisVelocity - surfaceVelocity
+			local tangentVelocity = relativeVelocity - normal * relativeVelocity:Dot(normal)
+			local groundSpeed = tangentVelocity.Magnitude
+			local groundForward, groundRight = getGroundAxes(
+				chassis.CFrame.LookVector,
+				chassis.CFrame.RightVector,
 				normal,
-				load,
-				massPerWheel,
-				throttle,
-				brake,
-				wheel.Override.Driven == true,
-				steerAngle,
 				up,
-				{
-					LateralFriction = wheelSettings.LateralFriction,
-					LongitudinalFriction = wheelSettings.LongitudinalFriction,
-					LateralGrip = wheelSettings.LateralGrip,
-					LongitudinalGrip = wheelSettings.LongitudinalGrip,
-					WheelRadius = wheelSettings.WheelRadius,
-					DriveTorque = wheelSettings.DriveTorque,
-					BrakeTorque = wheelSettings.BrakeTorque,
-					MaxSpeed = wheelSettings.MaxSpeed,
-				}
+				steerAngle
 			)
+
+			local shouldStartParkedHold = brake == 1 and throttle == 0 and groundSpeed < 0.5
+			if wheel.ParkedHoldPart and wheel.ParkedHoldPart ~= contactPart then
+				clearParkedHold(wheel)
+			end
+
+			if not shouldStartParkedHold and wheel.ParkedHoldPart == nil then
+				clearParkedHold(wheel)
+			elseif not shouldStartParkedHold and wheel.ParkedHoldPart ~= nil then
+				clearParkedHold(wheel)
+			end
+
+			if shouldStartParkedHold and groundForward.Magnitude > 0 and groundRight.Magnitude > 0 then
+				if wheel.ParkedHoldPart == nil then
+					wheel.ParkedHoldPart = contactPart
+					wheel.ParkedHoldLocalPoint = contactPart.CFrame:PointToObjectSpace(result.Position)
+				end
+				tireForce = getParkedHoldForce(
+					wheel,
+					contactPart,
+					result.Position,
+					tangentVelocity,
+					groundForward,
+					groundRight,
+					load,
+					massPerWheel,
+					wheelSettings.LateralGrip,
+					wheelSettings.LongitudinalGrip
+				)
+			else
+				clearParkedHold(wheel)
+				local velocity = chassis:GetVelocityAtPosition(origin)
+				tireForce = Tire.solve(
+					velocity,
+					chassis.CFrame.LookVector,
+					chassis.CFrame.RightVector,
+					normal,
+					load,
+					massPerWheel,
+					throttle,
+					brake,
+					wheel.Override.Driven == true,
+					steerAngle,
+					up,
+					{
+						LateralFriction = wheelSettings.LateralFriction,
+						LongitudinalFriction = wheelSettings.LongitudinalFriction,
+						LateralGrip = wheelSettings.LateralGrip,
+						LongitudinalGrip = wheelSettings.LongitudinalGrip,
+						WheelRadius = wheelSettings.WheelRadius,
+						DriveTorque = wheelSettings.DriveTorque,
+						BrakeTorque = wheelSettings.BrakeTorque,
+						MaxSpeed = wheelSettings.MaxSpeed,
+					}
+				)
+			end
 		end
 
 		wheel.State = {
