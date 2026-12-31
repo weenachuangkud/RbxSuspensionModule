@@ -111,8 +111,8 @@ function WheelVisuals.new(chassis: BasePart, wheels: { WheelConfig }): Controlle
 		assert(motor.C1 == CFrame.identity, "wheel Motor.C1 must be identity")
 		assert(type(config.Radius) == "number" and config.Radius > 0 and config.Radius == config.Radius, "wheel Radius must be a positive number")
 		assert(config.Steered == nil or type(config.Steered) == "boolean", "wheel Steered must be a boolean")
-		local maxSteerAngle = config.MaxSteerAngle or 30
-		local maxLength = config.MaxLength or 3
+		local maxSteerAngle = if config.MaxSteerAngle ~= nil then config.MaxSteerAngle else 30
+		local maxLength = if config.MaxLength ~= nil then config.MaxLength else 3
 		assert(type(maxSteerAngle) == "number" and maxSteerAngle >= 0 and maxSteerAngle == maxSteerAngle, "wheel MaxSteerAngle must be a non-negative number")
 		assert(type(maxLength) == "number" and maxLength >= 0 and maxLength == maxLength, "wheel MaxLength must be a non-negative number")
 
