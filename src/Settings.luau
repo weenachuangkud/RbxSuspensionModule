@@ -77,6 +77,19 @@ function Settings.validate(settings: Types.Settings)
 	end
 end
 
+
+function Settings.validateOverride(override: Types.WheelOverride)
+	for key, value in override do
+		if key == "Steered" or key == "Driven" or key == "LimitsEnabled" then
+			assert(type(value) == "boolean", key .. " override must be a boolean")
+		elseif key == "Stiffness" or key == "Damping" or key == "FreeLength" or key == "MinLength" or key == "MaxLength" or key == "MaxForce" or key == "WheelRadius" or key == "LateralGrip" or key == "LongitudinalGrip" then
+			validateNumber(key .. " override", value, 0)
+		else
+			error("Unknown wheel override field: " .. tostring(key))
+		end
+	end
+end
+
 function Settings.mergeOverride(current: Types.WheelOverride, update: Types.WheelOverride): Types.WheelOverride
 	local result = table.clone(current)
 	for key, value in update do
