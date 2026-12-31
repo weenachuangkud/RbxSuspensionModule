@@ -13,7 +13,7 @@ local function makeAdornment(className: string, chassis: BasePart): any
 	adornment.AlwaysOnTop = true
 	adornment.ZIndex = 1
 	adornment.Parent = chassis
-	return adornment :: T
+	return adornment
 end
 
 function Debug.create(chassis: BasePart): Handles
