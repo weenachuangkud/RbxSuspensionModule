@@ -7,7 +7,7 @@ export type Handles = {
 	Wheel: CylinderHandleAdornment,
 }
 
-local function makeAdornment<T>(className: string, chassis: BasePart): T
+local function makeAdornment(className: string, chassis: BasePart): any
 	local adornment = Instance.new(className) :: any
 	adornment.Adornee = chassis
 	adornment.AlwaysOnTop = true
@@ -17,12 +17,12 @@ local function makeAdornment<T>(className: string, chassis: BasePart): T
 end
 
 function Debug.create(chassis: BasePart): Handles
-	local ray = makeAdornment<LineHandleAdornment>("LineHandleAdornment", chassis)
+	local ray: LineHandleAdornment = makeAdornment("LineHandleAdornment", chassis)
 	ray.Color3 = Color3.fromRGB(255, 40, 40)
 	ray.Thickness = 2
 	ray.Transparency = 0
 
-	local wheel = makeAdornment<CylinderHandleAdornment>("CylinderHandleAdornment", chassis)
+	local wheel: CylinderHandleAdornment = makeAdornment("CylinderHandleAdornment", chassis)
 	wheel.Color3 = Color3.fromRGB(40, 110, 255)
 	wheel.Radius = 1
 	wheel.Height = 0.15
@@ -34,12 +34,15 @@ function Debug.create(chassis: BasePart): Handles
 	}
 end
 
-function Debug.update(handles: Handles, chassis: BasePart, origin: Vector3, endpoint: Vector3, wheelPosition: Vector3, radius: number, grounded: boolean)
+function Debug.update(handles: Handles, chassis: BasePart, origin: Vector3, endpoint: Vector3, wheelPosition: Vector3, wheelAxle: Vector3, radius: number, grounded: boolean)
 	local rayFrame = CFrame.lookAt(origin, endpoint)
 	handles.Ray.CFrame = chassis.CFrame:ToObjectSpace(rayFrame)
 	handles.Ray.Length = (endpoint - origin).Magnitude
 
-	local wheelFrame = CFrame.new(wheelPosition) * CFrame.Angles(0, 0, math.rad(90))
+	local axle = wheelAxle.Unit
+	local up = chassis.CFrame.UpVector
+	local wheelRight = up:Cross(axle).Unit
+	local wheelFrame = CFrame.fromMatrix(wheelPosition, wheelRight, up, axle)
 	handles.Wheel.CFrame = chassis.CFrame:ToObjectSpace(wheelFrame)
 	handles.Wheel.Radius = radius
 	handles.Wheel.Height = math.max(radius * 0.15, 0.05)
