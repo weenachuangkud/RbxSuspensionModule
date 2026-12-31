@@ -3,6 +3,15 @@
 export type WheelOverride = {
 	Steered: boolean?,
 	Driven: boolean?,
+	Throttle: number?,
+	Steer: number?,
+	Brake: number?,
+	DriveTorque: number?,
+	BrakeTorque: number?,
+	MaxSteerAngle: number?,
+	MaxSpeed: number?,
+	LateralFriction: number?,
+	LongitudinalFriction: number?,
 	Stiffness: number?,
 	Damping: number?,
 	FreeLength: number?,
@@ -58,6 +67,7 @@ export type UpdateData = {
 	IsActive: boolean?,
 	Debug: boolean?,
 	WheelOverrides: { [string]: WheelOverride }?,
+	ClearOverrides: { [string]: { string } }?,
 }
 
 export type WheelState = {
