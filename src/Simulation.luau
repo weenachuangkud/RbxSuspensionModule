@@ -48,9 +48,7 @@ local function getDebugHandles(vehicle: InternalVehicle, wheel: InternalWheel): 
 		return existing
 	end
 	local handles = Debug.create(vehicle.Handle.Chassis)
-	;(wheel :: any).DebugHandles = handles
-	table.insert(vehicle.CreatedDebug, handles.Ray)
-	table.insert(vehicle.CreatedDebug, handles.Wheel)
+	wheel.DebugHandles = handles
 	return handles
 end
 
@@ -188,8 +186,39 @@ function Simulation.deinit()
 end
 
 function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: { Types.WheelInput }): Types.VehicleData
-	assert(chassis:IsA("BasePart"), "chassis must be a BasePart")
-	assert(#wheels > 0, "at least one wheel Attachment is required")
+	SettingsModule.validate(settings)
+	assert(typeof(chassis) == "Instance" and chassis:IsA("BasePart"), "chassis must be a BasePart")
+	assert(type(wheels) == "table" and #wheels > 0, "at least one wheel Attachment is required")
+
+	local preparedWheels: { { Attachment: Attachment, Name: string, Override: Types.WheelOverride } } = {}
+	for _, wheelInput in wheels do
+		local attachment: Attachment
+		local wheelName: string
+
+		if typeof(wheelInput) == "Instance" then
+			attachment = wheelInput :: Attachment
+			assert(attachment:IsA("Attachment"), "wheels must contain Attachments")
+			wheelName = attachment.Name
+		else
+			assert(type(wheelInput) == "table", "each wheel must be an Attachment or wheel config")
+			local wheelConfig = wheelInput :: { Attachment: Attachment, Name: string? }
+			assert(typeof(wheelConfig.Attachment) == "Instance" and wheelConfig.Attachment:IsA("Attachment"), "wheel config Attachment must be an Attachment")
+			assert(wheelConfig.Name == nil or type(wheelConfig.Name) == "string", "wheel config Name must be a string")
+			attachment = wheelConfig.Attachment
+			wheelName = wheelConfig.Name or attachment.Name
+		end
+
+		local override = settings.WheelOverrides[wheelName] or {}
+		local mergedMinLength = override.MinLength or settings.MinLength
+		local mergedMaxLength = override.MaxLength or settings.MaxLength
+		assert(mergedMinLength <= mergedMaxLength, "MinLength override cannot exceed MaxLength")
+
+		table.insert(preparedWheels, {
+			Attachment = attachment,
+			Name = wheelName,
+			Override = table.clone(override),
+		})
+	end
 
 	nextId += 1
 	local handle: Types.VehicleData = {
@@ -206,26 +235,10 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 		IsActive = true,
 		DebugEnabled = settings.Debug,
 		ForcesCleared = false,
-		CreatedDebug = {},
 	}
 
-	for _, wheelInput in wheels do
-		local attachment: Attachment
-		local wheelName: string
-		if typeof(wheelInput) == "Instance" then
-			attachment = wheelInput :: Attachment
-			wheelName = attachment.Name
-		else
-			attachment = wheelInput.Attachment
-			wheelName = wheelInput.Name or attachment.Name
-		end
-		assert(attachment:IsA("Attachment"), "wheels must contain Attachments")
-		assert(typeof(wheelName) == "string", "wheel Name must be a string")
-		local override = settings.WheelOverrides[wheelName] or {}
-		local mergedMinLength = override.MinLength or settings.MinLength
-		local mergedMaxLength = override.MaxLength or settings.MaxLength
-		assert(mergedMinLength <= mergedMaxLength, "MinLength override cannot exceed MaxLength")
-
+	for _, preparedWheel in preparedWheels do
+		local attachment = preparedWheel.Attachment
 		local namedForce = attachment:FindFirstChild("SuspensionForce")
 		local force: VectorForce? = if namedForce and namedForce:IsA("VectorForce") then namedForce else nil
 		local ownsForce = false
@@ -242,10 +255,10 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 			Attachment = attachment,
 			Force = force,
 			OwnsForce = ownsForce,
-			Name = wheelName,
-			Override = table.clone(settings.WheelOverrides[wheelName] or {}),
+			Name = preparedWheel.Name,
+			Override = preparedWheel.Override,
 			State = {
-				Name = wheelName,
+				Name = preparedWheel.Name,
 				Grounded = false,
 				CurrentLength = settings.FreeLength,
 				Load = 0,
@@ -258,22 +271,64 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 	vehicles[handle.ID] = vehicle
 	return handle
 end
-
 function Simulation.update(update: Types.UpdateData)
+	assert(type(update) == "table", "update must be a table")
+	assert(type(update.ID) == "number" and update.ID == update.ID and update.ID % 1 == 0, "ID must be an integer")
+
+	if update.Throttle ~= nil then
+		assert(type(update.Throttle) == "number" and math.abs(update.Throttle) <= 1, "Throttle must be between -1 and 1")
+	end
+	if update.Steer ~= nil then
+		assert(type(update.Steer) == "number" and math.abs(update.Steer) <= 1, "Steer must be between -1 and 1")
+	end
+	if update.Brake ~= nil then
+		assert(type(update.Brake) == "number" and update.Brake >= 0 and update.Brake <= 1, "Brake must be between 0 and 1")
+	end
+	if update.IsActive ~= nil then
+		assert(type(update.IsActive) == "boolean", "IsActive must be a boolean")
+	end
+	if update.Debug ~= nil then
+		assert(type(update.Debug) == "boolean", "Debug must be a boolean")
+	end
+	if update.WheelOverrides ~= nil then
+		assert(type(update.WheelOverrides) == "table", "WheelOverrides must be a table")
+		for wheelName, override in update.WheelOverrides do
+			assert(type(wheelName) == "string", "WheelOverrides keys must be strings")
+			assert(type(override) == "table", "WheelOverrides values must be tables")
+			SettingsModule.validateOverride(override)
+		end
+	end
+
 	local vehicle = vehicles[update.ID]
 	if not vehicle then
 		return
 	end
+
+	local stagedOverrides: { { Wheel: InternalWheel, Override: Types.WheelOverride } } = {}
+	if update.WheelOverrides then
+		for wheelName, override in update.WheelOverrides do
+			for _, wheel in vehicle.Wheels do
+				if wheel.Name == wheelName then
+					local merged = SettingsModule.mergeOverride(wheel.Override, override)
+					local minLength = merged.MinLength or vehicle.Settings.MinLength
+					local maxLength = merged.MaxLength or vehicle.Settings.MaxLength
+					assert(minLength <= maxLength, "MinLength override cannot exceed MaxLength")
+					table.insert(stagedOverrides, {
+						Wheel = wheel,
+						Override = merged,
+					})
+				end
+			end
+		end
+	end
+
 	if update.Throttle ~= nil then
-		assert(math.abs(update.Throttle) <= 1, "Throttle must be between -1 and 1")
 		vehicle.Throttle = update.Throttle
 	end
 	if update.Steer ~= nil then
-		assert(math.abs(update.Steer) <= 1, "Steer must be between -1 and 1")
 		vehicle.Steer = update.Steer
 	end
 	if update.Brake ~= nil then
-		assert(update.Brake >= 0 and update.Brake <= 1, "Brake must be between 0 and 1")
 		vehicle.Brake = update.Brake
 	end
 	if update.IsActive ~= nil then
@@ -282,22 +337,10 @@ function Simulation.update(update: Types.UpdateData)
 	if update.Debug ~= nil then
 		vehicle.DebugEnabled = update.Debug
 	end
-	if update.WheelOverrides then
-		for wheelName, override in update.WheelOverrides do
-			for _, wheel in vehicle.Wheels do
-				if wheel.Name == wheelName then
-					SettingsModule.validateOverride(override)
-					local merged = SettingsModule.mergeOverride(wheel.Override, override)
-					local minLength = merged.MinLength or vehicle.Settings.MinLength
-					local maxLength = merged.MaxLength or vehicle.Settings.MaxLength
-					assert(minLength <= maxLength, "MinLength override cannot exceed MaxLength")
-					wheel.Override = merged
-				end
-			end
-		end
+	for _, staged in stagedOverrides do
+		staged.Wheel.Override = staged.Override
 	end
 end
-
 function Simulation.getWheelStates(id: number): { Types.WheelState }
 	local vehicle = vehicles[id]
 	if not vehicle then
@@ -323,11 +366,6 @@ function Simulation.destroy(id: number)
 		end
 		if wheel.DebugHandles then
 			Debug.destroy(wheel.DebugHandles)
-		end
-	end
-	for _, instance in vehicle.CreatedDebug do
-		if instance.Parent then
-			instance:Destroy()
 		end
 	end
 end
