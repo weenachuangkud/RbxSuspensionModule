@@ -89,7 +89,6 @@ export type InternalVehicle = {
 	IsActive: boolean,
 	DebugEnabled: boolean,
 	ForcesCleared: boolean,
-	CreatedDebug: { Instance },
 }
 
 return {}
