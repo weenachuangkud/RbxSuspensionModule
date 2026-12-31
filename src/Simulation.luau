@@ -538,6 +538,12 @@ function Simulation.update(update: Types.UpdateData)
 			end
 		end
 		SettingsModule.validateOverride(merged)
+		local effectiveWheelRadius = merged.WheelRadius or vehicle.Settings.WheelRadius
+		local effectiveRadius = merged.CastRadius or vehicle.Settings.CastRadius or effectiveWheelRadius
+		assert(effectiveRadius > 0 and effectiveRadius <= effectiveWheelRadius, "CastRadius must be positive and no larger than WheelRadius")
+		local effectiveCastType = merged.CastType or vehicle.Settings.CastType
+		local effectiveCastShape = merged.CastShape or vehicle.Settings.CastShape
+		assert(effectiveCastType ~= "Shape" or effectiveCastShape ~= nil, "CastShape is required when CastType is Shape")
 		local minLength = merged.MinLength or vehicle.Settings.MinLength
 		local maxLength = merged.MaxLength or vehicle.Settings.MaxLength
 		assert(minLength <= maxLength, "MinLength override cannot exceed MaxLength")
@@ -568,7 +574,16 @@ function Simulation.update(update: Types.UpdateData)
 		vehicle.DebugEnabled = update.Debug
 	end
 	for _, staged in stagedOverrides do
+		local oldType = staged.Wheel.Override.CastType or vehicle.Settings.CastType
+		local newType = staged.Override.CastType or vehicle.Settings.CastType
+		local oldShape = staged.Wheel.Override.CastShape or vehicle.Settings.CastShape
+		local newShape = staged.Override.CastShape or vehicle.Settings.CastShape
+		if oldType ~= newType or oldShape ~= newShape then clearDebug(staged.Wheel) end
+		if newType ~= "Shape" or oldShape ~= newShape then clearCastShape(staged.Wheel) end
 		staged.Wheel.Override = staged.Override
+	end
+	if update.Debug == false then
+		for _, wheel in vehicle.Wheels do clearDebug(wheel) end
 	end
 end
 
@@ -596,9 +611,8 @@ function Simulation.destroy(id: number)
 		if wheel.OwnsForce then
 			wheel.Force:Destroy()
 		end
-		if wheel.DebugHandles then
-			Debug.destroy(wheel.DebugHandles)
-		end
+		clearDebug(wheel)
+		clearCastShape(wheel)
 	end
 end
 
