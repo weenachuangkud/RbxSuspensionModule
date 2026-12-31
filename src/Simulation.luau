@@ -300,7 +300,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 				)
 			else
 				clearParkedHold(wheel)
-				local velocity = chassis:GetVelocityAtPosition(origin)
+				local velocity = chassis:GetVelocityAtPosition(hitResult.Position)
 				tireForce = Tire.solve(
 					velocity,
 					chassis.CFrame.LookVector,
