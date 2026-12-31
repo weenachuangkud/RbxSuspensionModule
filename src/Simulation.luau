@@ -159,7 +159,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			Debug.update(handles, chassis, origin, origin + direction, wheelCenter, wheelAxle, wheelSettings.WheelRadius, grounded)
 		elseif wheel.DebugHandles then
 			Debug.destroy(wheel.DebugHandles)
-			;(wheel :: any).DebugHandles = nil
+			wheel.DebugHandles = nil
 		end
 	end
 end
@@ -271,6 +271,7 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 	vehicles[handle.ID] = vehicle
 	return handle
 end
+
 function Simulation.update(update: Types.UpdateData)
 	assert(type(update) == "table", "update must be a table")
 	assert(type(update.ID) == "number" and update.ID == update.ID and update.ID % 1 == 0, "ID must be an integer")
@@ -341,6 +342,7 @@ function Simulation.update(update: Types.UpdateData)
 		staged.Wheel.Override = staged.Override
 	end
 end
+
 function Simulation.getWheelStates(id: number): { Types.WheelState }
 	local vehicle = vehicles[id]
 	if not vehicle then
@@ -352,6 +354,7 @@ function Simulation.getWheelStates(id: number): { Types.WheelState }
 	end
 	return result
 end
+
 
 function Simulation.destroy(id: number)
 	local vehicle = vehicles[id]
