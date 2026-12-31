@@ -259,10 +259,14 @@ function Simulation.update(update: Types.UpdateData)
 	end
 	if update.WheelOverrides then
 		for wheelName, override in update.WheelOverrides do
-			SettingsModule.validateOverride(override)
 			for _, wheel in vehicle.Wheels do
 				if wheel.Attachment.Name == wheelName then
-					wheel.Override = SettingsModule.mergeOverride(wheel.Override, override)
+					SettingsModule.validateOverride(override)
+					local merged = SettingsModule.mergeOverride(wheel.Override, override)
+					local minLength = merged.MinLength or vehicle.Settings.MinLength
+					local maxLength = merged.MaxLength or vehicle.Settings.MaxLength
+					assert(minLength <= maxLength, "MinLength override cannot exceed MaxLength")
+					wheel.Override = merged
 				end
 			end
 		end
