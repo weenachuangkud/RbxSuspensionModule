@@ -454,6 +454,8 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 			OwnsForce = ownsForce,
 			Name = preparedWheel.Name,
 			Override = preparedWheel.Override,
+			CastShapePart = nil,
+			CastShapeSource = nil,
 			State = {
 				Name = preparedWheel.Name,
 				Grounded = false,
