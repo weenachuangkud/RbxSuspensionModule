@@ -91,12 +91,5 @@ function Settings.validate(settings: Types.Settings)
 	end
 end
 
-function Settings.mergeOverride(current: Types.WheelOverride, update: Types.WheelOverride): Types.WheelOverride
-	local result = table.clone(current)
-	for key, value in update do
-		(result :: any)[key] = value
-	end
-	return result
-end
 
 return Settings
