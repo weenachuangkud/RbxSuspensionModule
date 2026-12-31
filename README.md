@@ -1,195 +1,168 @@
 # RbxSuspensionModule
 
-Raycast suspension for Roblox, as an alternative to `SpringConstraint`. Each wheel is an `Attachment` driven by one `VectorForce`, with spring-damper, tire friction, drive, brake and steering.
+A suspension system for Roblox vehicles. You can use it instead of `SpringConstraint`.
 
-The library has no server or client scripts. Your game handles input, seats and network ownership.
+Each wheel is an `Attachment` on your chassis. The module shoots a ray down from it, then pushes the chassis with a `VectorForce`.
+
+The module does **not** read player input, handle seats or set network ownership. Your own scripts do that.
 
 ## Install
 
-Copy `src/` into `ReplicatedStorage` as a ModuleScript named `Suspension` (`init.luau` is the module, the other files are its children). With Rojo, map `src` to `ReplicatedStorage.Suspension`.
+Put the `src` folder in `ReplicatedStorage` and name it `Suspension`. `init.luau` is the module, and the other files go inside it.
 
 ## Quick start
+
+This example needs a part called `Chassis` with four attachments: `FL`, `FR`, `RL` and `RR`.
 
 ```lua
 local Suspension = require(game:GetService("ReplicatedStorage").Suspension)
 
-Suspension.Init()
+Suspension.Init() -- call this first, or nothing moves
 
 local settings = Suspension.NewSettings()
 settings.WheelOverrides = {
     FL = { Steered = true },
     FR = { Steered = true },
-    RearLeft = { Driven = true },
-    RearRight = { Driven = true },
+    RL = { Driven = true },
+    RR = { Driven = true },
 }
 
 local chassis = workspace.Chassis
 local vehicle = Suspension.new(settings, chassis, {
-    chassis.FL,
-    chassis.FR,
-    { Attachment = chassis.RL, Name = "RearLeft" },
-    { Attachment = chassis.RR, Name = "RearRight" },
+    chassis.FL, chassis.FR, chassis.RL, chassis.RR,
 })
 
+-- drive forward and turn a bit to the right
 Suspension.UpdateData({ ID = vehicle.ID, Throttle = 1, Steer = 0.5 })
 ```
 
-## API
+- `Steered = true` means the wheel can turn.
+- `Driven = true` means the wheel has engine power.
+- Both are `false` unless you set them.
 
-| Function | Description |
+## Functions
+
+| Function | What it does |
 | --- | --- |
-| `Init(initSettings?)` | Starts the loop. Only serial mode is supported. |
-| `Deinit()` | Destroys all vehicles and stops the loop. |
-| `NewSettings()` | Returns a copy of the default settings. |
-| `new(settings, chassis, wheels)` | Returns `{ ID, Chassis }`. Settings are copied. Each wheel can be an `Attachment` or `{ Attachment, Name? }`; the name defaults to `Attachment.Name`. Duplicate Attachment instances are rejected. Wheels with the same name share override updates. |
-| `UpdateData(update)` | Changes a running vehicle. Unknown IDs and wheel names are ignored. |
-| `GetWheelStates(id)` | Returns states in the same order as `wheels`. |
-| `Destroy(vehicle)` | Removes the vehicle and what this peer created. |
+| `Init()` | Starts the module. |
+| `NewSettings()` | Gives you a fresh copy of the default settings. |
+| `new(settings, chassis, wheels)` | Creates a vehicle. |
+| `UpdateData(update)` | Changes a vehicle while the game runs. |
+| `GetWheelStates(id)` | Tells you what each wheel is doing. |
+| `Destroy(vehicle)` | Removes one vehicle. |
+| `Deinit()` | Removes all vehicles and stops the module. |
 
-`UpdateData` vehicle-level fields: `ID`, `Throttle` (-1 to 1), `Steer` (-1 to 1, positive is right), `Brake` (0 to 1), `IsActive`, `Debug`, `WheelOverrides`, and `ClearOverrides`.
+## Controlling a vehicle
 
-## Per-wheel overrides
+| Name | Values |
+| --- | --- |
+| `Throttle` | -1 (reverse) to 1 (forward) |
+| `Steer` | -1 (left) to 1 (right) |
+| `Brake` | 0 (off) to 1 (full) |
+| `IsActive` | `true` lets this script move the vehicle |
+| `Debug` | `true` shows the rays and wheels |
 
-Every wheel can override the vehicle's control and tuning values. An override replaces the vehicle value for that wheel only. If a field is not overridden, that wheel uses the vehicle value.
+`UpdateData` only changes what you write. Anything you leave out stays as it was.
 
-Available fields:
+## Wheel names
 
-- Controls: `Throttle` (-1 to 1), `Steer` (-1 to 1), `Brake` (0 to 1).
-- Drive and steering: `DriveTorque`, `BrakeTorque`, `MaxSteerAngle` (degrees), `MaxSpeed`.
-- Tire: `LateralFriction`, `LongitudinalFriction`, `LateralGrip`, `LongitudinalGrip`.
-- Suspension: `Stiffness`, `Damping`, `FreeLength`, `LimitsEnabled`, `MinLength`, `MaxLength`, `MaxForce`, `WheelRadius`.
-- Flags: `Driven`, `Steered`.
+A wheel is named after its attachment. You can give it another name:
 
-`Driven` must be true for a wheel to receive drive torque. `Steered` must be true for its tire direction to use the wheel's effective `Steer` and `MaxSteerAngle`. These flags default to false. Only `Throttle` and `Steer` accept negative values; all other numeric override values must be non-negative, and `Brake` must be between 0 and 1.
+```lua
+{ Attachment = chassis.Wheel1, Name = "Left" }
+```
 
-`WheelOverrides` sets or replaces only the supplied fields. `ClearOverrides` removes listed fields, making those fields fall back to the vehicle-level value again. If the same field appears in both tables in one update, the value in `WheelOverrides` wins.
+Wheels with the **same name** are changed together. Two attachments can share a name, but you cannot add the same attachment twice.
+
+## Changing one wheel
+
+Normally every wheel uses the vehicle's settings. An **override** gives one wheel its own value.
+
+```lua
+-- only RL becomes slippery
+Suspension.UpdateData({
+    ID = vehicle.ID,
+    WheelOverrides = { RL = { LateralGrip = 0.6 } },
+})
+```
+
+The wheel **keeps that value** until you change it or remove it. Changing the vehicle's value will not affect it.
+
+To remove it, use `ClearOverrides` and write the setting's name. The wheel then uses the vehicle's value again.
 
 ```lua
 Suspension.UpdateData({
     ID = vehicle.ID,
-    WheelOverrides = {
-        RearLeft = { LateralGrip = 0.6, DriveTorque = 1200 },
-    },
-    ClearOverrides = {
-        RearLeft = { "LateralGrip" },
-    },
+    ClearOverrides = { RL = { "LateralGrip" } },
 })
 ```
 
-The example clears `LateralGrip` but sets `DriveTorque`. Clearing and setting the same field in one update sets the new value. Unknown field names in `ClearOverrides` are rejected.
+If one call both removes and sets the same setting, the **new value is used**.
 
-### Tank differential drive
+A wrong setting name or value causes an error, and nothing changes. A wrong wheel name is ignored.
 
-A tank does not need steering wheels. Give the left and right track wheels distinct names and mark them as driven. Then send different per-wheel throttle values. Positive values drive forward, negative values reverse. Opposite values rotate the tank in place.
+## Tank example
+
+A tank turns by giving its left and right sides different power. No wheel needs to steer.
 
 ```lua
-local tank = Suspension.new(settings, chassis, {
-    { Attachment = chassis.LeftFront, Name = "Left" },
-    { Attachment = chassis.LeftRear, Name = "Left" },
-    { Attachment = chassis.RightFront, Name = "Right" },
-    { Attachment = chassis.RightRear, Name = "Right" },
+local tank = Suspension.new(Suspension.NewSettings(), chassis, {
+    { Attachment = chassis.L1, Name = "Left" },
+    { Attachment = chassis.L2, Name = "Left" },
+    { Attachment = chassis.R1, Name = "Right" },
+    { Attachment = chassis.R2, Name = "Right" },
 })
 
--- leftInput and rightInput are calculated by your tank controls, each in -1..1.
+-- spin to the right on the spot
 Suspension.UpdateData({
     ID = tank.ID,
     WheelOverrides = {
-        Left = { Driven = true, Throttle = leftInput, Steered = false },
-        Right = { Driven = true, Throttle = rightInput, Steered = false },
+        Left = { Driven = true, Throttle = 1 },
+        Right = { Driven = true, Throttle = -1 },
     },
 })
 ```
 
-Wheels with the same name receive the same override. Applying different longitudinal forces at the left and right sides creates yaw torque around the chassis. For a pivot turn, use opposite throttle values, such as `Left = 1` and `Right = -1`.
+If the tank turns too slowly, lower `LateralFriction`. Try `4`.
 
-### Parking on slopes
+## Parking on slopes
 
-To park, set the vehicle's `Brake` to `1` and `Throttle` to `0`. When a grounded wheel is nearly stopped, the module holds its contact point against the surface. The speed threshold for starting the hold increases with slope steepness and decreases as `LateralFriction` increases (using a clamped friction value from 1 to 10). The hold follows moving platforms.
+Set `Brake = 1` and `Throttle = 0`. When a wheel is slow enough, the module holds it in place.
 
-The hold uses the wheel's `LateralGrip` and `LongitudinalGrip`. Very steep slopes or slippery surfaces can still exceed those limits, so the vehicle may slide. Parking hold only runs while the module is initialized and the vehicle has `IsActive = true`.
+It can still slide if the slope is very steep or the grip is low. A wheel with its own `Brake` or `Throttle` override uses that instead, so remove the override first.
 
-```lua
-Suspension.UpdateData({
-    ID = vehicle.ID,
-    Throttle = 0,
-    Brake = 1,
-    IsActive = true,
-})
-```
+## Settings
 
-Per-wheel `Throttle` and `Brake` overrides replace the vehicle values for those wheels. They remain active until removed with `ClearOverrides`; changing the vehicle-level values does not replace an existing wheel override.
+All of these can also be changed per wheel, except `Debug`.
 
-```lua
-Suspension.UpdateData({
-    ID = vehicle.ID,
-    ClearOverrides = {
-        Left = { "Throttle", "Brake" },
-    },
-})
-```
-
-### Tank tuning
-
-If a tank turns too slowly when pivoting, lower `LateralFriction` first. Try `4` as a starting point. `LateralGrip` mainly matters after a wheel starts sliding; it limits the maximum lateral force rather than setting how quickly the tire resists sideways motion.
-
-```lua
-Suspension.UpdateData({
-    ID = tank.ID,
-    WheelOverrides = {
-        Left = { LateralFriction = 4 },
-        Right = { LateralFriction = 4 },
-    },
-})
-```
-
-### Clear a wheel override
-
-```lua
-Suspension.UpdateData({
-    ID = vehicle.ID,
-    ClearOverrides = {
-        RearLeft = { "Throttle", "DriveTorque" },
-    },
-})
-```
-
-The cleared fields now use the vehicle-level `Throttle` and `DriveTorque`.
-
-## Wheel state
-
-`WheelState` contains `Name`, `Grounded`, `CurrentLength`, `Load`, `Normal`, and `Material`. `Name` is the wheel name supplied to `new`, or the attachment's name when omitted.
-
-## Default settings
-
-| Name | Default | Per wheel |
+| Setting | Default | What it does |
 | --- | --- | --- |
-| Stiffness | 2200 | yes |
-| Damping | 220 | yes |
-| FreeLength | 2 | yes |
-| LimitsEnabled | false | yes |
-| MinLength | 0.5 | yes |
-| MaxLength | 3 | yes |
-| MaxForce | math.huge | yes |
-| WheelRadius | 1 | yes |
-| LateralGrip | 1.2 | yes |
-| LongitudinalGrip | 1.8 | yes |
-| LateralFriction | 10 | yes |
-| LongitudinalFriction | 0.5 | yes |
-| DriveTorque | 1000 | yes |
-| BrakeTorque | 700 | yes |
-| MaxSteerAngle | 30 degrees | yes |
-| MaxSpeed | 80 studs/s | yes |
-| Debug | false | vehicle |
+| `Stiffness` | 2200 | Spring strength |
+| `Damping` | 220 | Reduces bouncing |
+| `FreeLength` | 2 | Spring length when nothing presses it |
+| `LimitsEnabled` | false | Turns on the two limits below |
+| `MinLength` | 0.5 | Shortest spring length (soft limit) |
+| `MaxLength` | 3 | How far down the wheel can reach |
+| `MaxForce` | no limit | Strongest push from the spring |
+| `WheelRadius` | 1 | Wheel size |
+| `LateralFriction` | 10 | How fast sideways sliding is stopped |
+| `LongitudinalFriction` | 0.5 | Slowing down while rolling |
+| `LateralGrip` | 1.2 | Most sideways force before sliding |
+| `LongitudinalGrip` | 1.8 | Most forward or backward force before sliding |
+| `DriveTorque` | 1000 | Engine power per driven wheel |
+| `BrakeTorque` | 700 | Brake power per wheel |
+| `MaxSteerAngle` | 30 | Turning angle in degrees |
+| `MaxSpeed` | 80 | Engine stops pushing above this speed |
+| `Debug` | false | Shows rays and wheels (whole vehicle) |
 
-## Networking
+## Multiplayer
 
-Run the simulation on the chassis's network owner. Set `IsActive = false` on the other peer. If the server calls `new` first, the client reuses the replicated `VectorForce`.
+Only one side should move a vehicle at a time: usually the driver's client while driving, and the server while parked. Use `IsActive = false` on the other side. Create the vehicle on the server first.
 
-## Differences from SpringConstraint
+## Good to know
 
-- A wheel only pushes; it never pulls toward the ground.
-- `MinLength` is a soft bump stop, not a hard limit.
-- `MaxLength` sets how far the ray reaches when limits are enabled.
+- Wheels only push up from the ground. They never pull the chassis down.
+- Only serial mode works for now.
 
 ## License
 
