@@ -482,9 +482,6 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 			OwnsForce = ownsForce,
 			Name = preparedWheel.Name,
 			Override = preparedWheel.Override,
-			ParkedHoldPart = nil,
-			ParkedHoldLocalPoint = nil,
-			SmoothedNormal = nil,
 			CastShapePart = nil,
 			CastShapeSource = nil,
 			State = {
