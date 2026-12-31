@@ -2,7 +2,7 @@
 
 Raycast suspension for Roblox, as an alternative to `SpringConstraint`. Each wheel is an `Attachment` driven by one `VectorForce`, with spring-damper, lateral and longitudinal friction, drive, brake and steering.
 
-The library has no server or client scripts. Your game handles input, seats and network ownership.
+The library has no server or client scripts. Your handles input, seats and network ownership, all the stuffs yourself with client/server scripts.
 
 ## Install
 
