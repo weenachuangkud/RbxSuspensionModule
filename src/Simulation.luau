@@ -169,6 +169,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 	if not vehicle.IsActive then
 		for _, wheel in vehicle.Wheels do
 			clearParkedHold(wheel)
+			clearDebug(wheel)
 		end
 		if not vehicle.ForcesCleared then
 			for _, wheel in vehicle.Wheels do
