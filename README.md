@@ -72,7 +72,7 @@ Suspension.UpdateData({
 | LongitudinalFriction | 0.5 | no |
 | DriveTorque | 1000 | no |
 | BrakeTorque | 700 | no |
-| MaxSteerAngle | math.rad(30), in **radians** | no |
+| MaxSteerAngle | 30, in degrees | no |
 | MaxSpeed | 80 | no |
 | Debug | false | no |
 
