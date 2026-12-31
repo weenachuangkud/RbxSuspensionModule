@@ -109,7 +109,7 @@ local function getParkedHoldForce(
 	local holdPoint = part.CFrame:PointToWorldSpace(storedPoint)
 	local offset = holdPoint - contactPoint
 	local tangentOffset = offset - normal * offset:Dot(normal)
-	local desiredForce = mass * (tangentOffset * 60 - tangentVelocity * 15)
+	local desiredForce = mass * (tangentOffset * 200 - tangentVelocity * 28)
 
 	local lateral = desiredForce:Dot(groundRight)
 	local longitudinal = desiredForce:Dot(groundForward)
@@ -222,7 +222,9 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 				clearParkedHold(wheel)
 			end
 
-			local shouldStartParkedHold = parkedHoldConditions and groundSpeed < 0.5
+			local slopeSin = math.sqrt(math.max(0, 1 - normal.Y ^ 2))
+			local startSpeed = 0.5 + workspace.Gravity * slopeSin / math.clamp(wheelSettings.LateralFriction, 1, 10)
+			local shouldStartParkedHold = parkedHoldConditions and groundSpeed < startSpeed
 			if wheel.ParkedHoldPart == nil and shouldStartParkedHold then
 				wheel.ParkedHoldPart = contactPart
 				wheel.ParkedHoldLocalPoint = contactPart.CFrame:PointToObjectSpace(hitResult.Position)
