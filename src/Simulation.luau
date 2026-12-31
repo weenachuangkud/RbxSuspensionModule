@@ -67,19 +67,6 @@ local function clearParkedHold(wheel: InternalWheel)
 	wheel.ParkedHoldLocalPoint = nil
 end
 
-local function transferParkedHold(wheel: InternalWheel, newPart: BasePart)
-	local oldPart = wheel.ParkedHoldPart
-	local localPoint = wheel.ParkedHoldLocalPoint
-	if oldPart == nil or localPoint == nil or not oldPart.Anchored or not newPart.Anchored then
-		clearParkedHold(wheel)
-		return
-	end
-
-	local worldPoint = oldPart.CFrame:PointToWorldSpace(localPoint)
-	wheel.ParkedHoldPart = newPart
-	wheel.ParkedHoldLocalPoint = newPart.CFrame:PointToObjectSpace(worldPoint)
-end
-
 local function getGroundAxes(forward: Vector3, right: Vector3, normal: Vector3, up: Vector3, steerAngle: number): (Vector3, Vector3)
 	local groundForward = forward - normal * forward:Dot(normal)
 	local groundRight = right - normal * right:Dot(normal)
@@ -294,10 +281,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			)
 
 			local parkedHoldConditions = brake == 1 and throttle == 0
-			if wheel.ParkedHoldPart and wheel.ParkedHoldPart ~= contactPart then
-				transferParkedHold(wheel, contactPart)
-			end
-			if wheel.ParkedHoldPart and not parkedHoldConditions then
+			if wheel.ParkedHoldPart and (wheel.ParkedHoldPart ~= contactPart or not parkedHoldConditions) then
 				clearParkedHold(wheel)
 			end
 
