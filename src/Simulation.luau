@@ -336,12 +336,18 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 
 		if vehicle.DebugEnabled then
 			local handles = getDebugHandles(vehicle, wheel)
-			local wheelCenter = origin + down * currentLength
-			local wheelAxle = CFrame.fromAxisAngle(up, steerAngle):VectorToWorldSpace(chassis.CFrame.RightVector)
-			Debug.update(handles, chassis, origin, origin + direction, wheelCenter, wheelAxle, wheelSettings.WheelRadius, grounded)
+			local castEnd = castOrigin + down * hitDistance
+			Debug.updateRay(handles, chassis, origin, origin + down * rayLength)
+			if castType == "Sphere" then
+				Debug.updateSphere(handles, chassis, castEnd, castRadius)
+			elseif castType == "Shape" then
+				Debug.updateShape(handles, chassis, wheelSettings.CastShape :: BasePart, (shapeFrame :: CFrame) + down * hitDistance)
+			else
+				if handles.Sphere then handles.Sphere:Destroy(); handles.Sphere = nil end
+				if handles.Shape then handles.Shape:Destroy(); handles.Shape = nil end
+			end
 		elseif wheel.DebugHandles then
-			Debug.destroy(wheel.DebugHandles)
-			wheel.DebugHandles = nil
+			clearDebug(wheel)
 		end
 	end
 end
