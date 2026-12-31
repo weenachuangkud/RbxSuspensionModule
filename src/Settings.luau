@@ -84,7 +84,8 @@ function Settings.validate(settings: Types.Settings)
 	end
 
 	assert(settings.CastType == "Ray" or settings.CastType == "Sphere" or settings.CastType == "Shape", "CastType must be Ray, Sphere or Shape")
-	validateNumber("CastRadius", settings.CastRadius or settings.WheelRadius, 1e-6, settings.WheelRadius)
+	validateNumber("CastRadius", settings.CastRadius or settings.WheelRadius, 0, settings.WheelRadius)
+	assert((settings.CastRadius or settings.WheelRadius) > 0, "CastRadius must be positive")
 	assert(settings.CastShape == nil or (typeof(settings.CastShape) == "Instance" and settings.CastShape:IsA("BasePart") and settings.CastShape.Archivable), "CastShape must be an Archivable BasePart")
 	assert(settings.CastType ~= "Shape" or settings.CastShape ~= nil, "CastShape is required when CastType is Shape")
 	assert(type(settings.LimitsEnabled) == "boolean", "LimitsEnabled must be a boolean")
@@ -97,7 +98,10 @@ function Settings.validate(settings: Types.Settings)
 		assert(type(override) == "table", "WheelOverrides values must be tables")
 		Settings.validateOverride(override)
 		local effectiveWheelRadius = override.WheelRadius or settings.WheelRadius
-		if override.CastRadius ~= nil then validateNumber("CastRadius override", override.CastRadius, 1e-6, effectiveWheelRadius) end
+		if override.CastRadius ~= nil then
+			validateNumber("CastRadius override", override.CastRadius, 0, effectiveWheelRadius)
+			assert(override.CastRadius > 0, "CastRadius override must be positive")
+		end
 		local effectiveCastType = override.CastType or settings.CastType
 		local effectiveCastShape = override.CastShape or settings.CastShape
 		assert(effectiveCastType ~= "Shape" or (effectiveCastShape ~= nil and effectiveCastShape.Archivable), "CastShape must be an Archivable BasePart when CastType is Shape")
