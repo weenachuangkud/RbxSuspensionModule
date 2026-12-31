@@ -104,7 +104,7 @@ Wheels with the same name receive the same override. Applying different longitud
 
 ### Parking on slopes
 
-To park, set the vehicle's `Brake` to `1` and `Throttle` to `0`. When a grounded wheel is nearly stopped, the module holds its contact point against the surface. The hold follows moving platforms.
+To park, set the vehicle's `Brake` to `1` and `Throttle` to `0`. When a grounded wheel is nearly stopped, the module holds its contact point against the surface. The speed threshold for starting the hold increases with slope steepness and decreases as `LateralFriction` increases (using a clamped friction value from 1 to 10). The hold follows moving platforms.
 
 The hold uses the wheel's `LateralGrip` and `LongitudinalGrip`. Very steep slopes or slippery surfaces can still exceed those limits, so the vehicle may slide. Parking hold only runs while the module is initialized and the vehicle has `IsActive = true`.
 
