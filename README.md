@@ -19,8 +19,8 @@ local settings = Suspension.NewSettings()
 settings.WheelOverrides = {
     FL = { Steered = true },
     FR = { Steered = true },
-    RL = { Driven = true },
-    RR = { Driven = true },
+    RearLeft = { Driven = true },
+    RearRight = { Driven = true },
 }
 
 local chassis = workspace.Chassis
@@ -51,7 +51,7 @@ Suspension.UpdateData({ ID = vehicle.ID, Throttle = 1, Steer = 0.5 })
 ```lua
 Suspension.UpdateData({
     ID = vehicle.ID,
-    WheelOverrides = { RL = { LateralGrip = 0.6 } },
+    WheelOverrides = { RearLeft = { LateralGrip = 0.6 } },
 })
 ```
 
