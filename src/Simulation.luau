@@ -281,7 +281,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			Normal = normal,
 			Material = material,
 		}
-		wheel.Force.Force = if grounded then up * load + tireForce else Vector3.zero
+		wheel.Force.Force = if grounded then normal * load + tireForce else Vector3.zero
 
 		if vehicle.DebugEnabled then
 			local handles = getDebugHandles(vehicle, wheel)
