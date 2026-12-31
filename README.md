@@ -340,4 +340,108 @@ Only one side should move a vehicle at a time: usually the driver's client while
 
 ## License
 
+See [LICENSE](LICENSE).## Wheel visuals
+
+Run this from a `LocalScript`. Create a Motor6D for each wheel visual part, with its Part0 on the chassis and Part1 on the wheel part:
+
+```lua
+local RunService = game:GetService("RunService")
+local Suspension = require(game:GetService("ReplicatedStorage").Suspension)
+
+local car = workspace.Car
+local chassis = car.Chassis
+
+local function makeWheelMotor(name, attachment, wheelPart)
+    local motor = Instance.new("Motor6D")
+    motor.Name = name
+    motor.Part0 = chassis
+    motor.Part1 = wheelPart
+    motor.C0 = attachment.CFrame
+    motor.C1 = CFrame.identity
+    motor.Parent = chassis
+    return motor
+end
+
+local frontLeftMotor = makeWheelMotor("FrontLeftMotor", chassis.FL, car.WheelFL)
+local frontRightMotor = makeWheelMotor("FrontRightMotor", chassis.FR, car.WheelFR)
+local rearLeftMotor = makeWheelMotor("RearLeftMotor", chassis.RL, car.WheelRL)
+local rearRightMotor = makeWheelMotor("RearRightMotor", chassis.RR, car.WheelRR)
+
+local wheelVisuals = Suspension.WheelVisuals.new(chassis, {
+    { Attachment = chassis.FL, Motor = frontLeftMotor, Radius = 1, Steered = true },
+    { Attachment = chassis.FR, Motor = frontRightMotor, Radius = 1, Steered = true },
+    { Attachment = chassis.RL, Motor = rearLeftMotor, Radius = 1 },
+    { Attachment = chassis.RR, Motor = rearRightMotor, Radius = 1 },
+})
+
+local connection = RunService.PreSimulation:Connect(function()
+    wheelVisuals:SetSteer(car.DriveSeat.SteerFloat)
+end)
+
+-- When this visual setup is no longer needed:
+connection:Disconnect()
+wheelVisuals:Destroy()
+```
+
+Each wheel config requires `Attachment`, `Motor` and `Radius`. `Steered` defaults to `false`, `MaxSteerAngle` defaults to `30` degrees, and `MaxLength` defaults to `3` studs. The Motor6D must have `Part0 = chassis`, `Part1 = wheel visual part`, `C0 = attachment.CFrame`, and `C1 = CFrame.identity`.
+
+The module runs only on the client and changes only `Motor.Transform`. It raycasts down from each attachment, ignores the chassis model and player characters, and smooths the wheel's vertical movement. It does not apply forces or change suspension physics.
+
+## Settings
+
+All of these can also be changed per wheel, except `Debug`.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `Stiffness` | 2200 | Spring strength |
+| `Damping` | 220 | Reduces bouncing |
+| `FreeLength` | 2 | Spring length when nothing presses it |
+| `LimitsEnabled` | false | Turns on the two limits below |
+| `MinLength` | 0.5 | Shortest spring length (soft limit) |
+| `MaxLength` | 3 | How far down the wheel can reach |
+| `MaxForce` | no limit | Strongest push from the spring |
+| `WheelRadius` | 1 | Wheel size |
+| `CastType` | `"Ray"` | Cast method: `"Ray"`, `"Sphere"` or `"Shape"` |
+| `CastRadius` | `WheelRadius` | Sphere radius; must be positive and no larger than `WheelRadius` |
+| `CastShape` | `nil` | A `BasePart` used when `CastType` is `"Shape"` |
+| `LateralFriction` | 10 | How fast sideways sliding is stopped |
+| `LongitudinalFriction` | 0.5 | Slowing down while rolling |
+| `LateralGrip` | 1.2 | Most sideways force before sliding |
+| `LongitudinalGrip` | 1.8 | Most forward or backward force before sliding |
+| `DriveTorque` | 1000 | Engine power per driven wheel |
+| `BrakeTorque` | 700 | Brake power per wheel |
+| `MaxSteerAngle` | 30 | Turning angle in degrees |
+| `MaxSpeed` | 80 | Engine stops pushing above this speed |
+| `Debug` | false | Shows the red cast line and the blue sphere or shape (whole vehicle) |
+
+## Cast types
+
+`CastType` is `"Ray"` by default. `"Sphere"` uses a sphere cast, and `"Shape"` uses a `BasePart` shape cast.
+
+For a sphere, `CastRadius` defaults to the wheel's `WheelRadius`. It must be greater than zero and no larger than `WheelRadius`.
+
+For a shape, set `CastShape` to an Archivable `BasePart`. The module makes a private copy for each wheel and turns its X axis with the wheel axle, including steering. You can set these values in `WheelOverrides` too.
+
+```lua
+settings.CastType = "Sphere"
+settings.CastRadius = 0.8
+
+-- Or use a part as the cast shape:
+settings.CastType = "Shape"
+settings.CastShape = workspace.WheelCastShape
+```
+
+All cast types use the same suspension length on flat ground. Debug mode keeps the red cast line and shows a blue sphere or shape for the selected cast type.
+
+## Multiplayer
+
+Only one side should move a vehicle at a time: usually the driver's client while driving, and the server while parked. Use `IsActive = false` on the other side. Create the vehicle on the server first.
+
+## Good to know
+
+- Wheels only push up from the ground. They never pull the chassis down.
+- Only serial mode works for now.
+
+## License
+
 See [LICENSE](LICENSE).
