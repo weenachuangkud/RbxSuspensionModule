@@ -92,6 +92,7 @@ local function getParkedHoldForce(
 	tangentVelocity: Vector3,
 	groundForward: Vector3,
 	groundRight: Vector3,
+	normal: Vector3,
 	load: number,
 	mass: number,
 	lateralGrip: number,
