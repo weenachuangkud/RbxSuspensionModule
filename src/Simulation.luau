@@ -492,6 +492,11 @@ function Simulation.update(update: Types.UpdateData)
 	end
 	if update.IsActive ~= nil then
 		vehicle.IsActive = update.IsActive
+		if not update.IsActive then
+			for _, wheel in vehicle.Wheels do
+				clearParkedHold(wheel)
+			end
+		end
 	end
 	if update.Debug ~= nil then
 		vehicle.DebugEnabled = update.Debug
