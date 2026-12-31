@@ -25,7 +25,10 @@ settings.WheelOverrides = {
 
 local chassis = workspace.Chassis
 local vehicle = Suspension.new(settings, chassis, {
-    chassis.FL, chassis.FR, chassis.RL, chassis.RR,
+    chassis.FL, -- uses Attachment.Name ("FL")
+    chassis.FR,
+    { Attachment = chassis.RL, Name = "RearLeft" },
+    { Attachment = chassis.RR, Name = "RearRight" },
 })
 
 Suspension.UpdateData({ ID = vehicle.ID, Throttle = 1, Steer = 0.5 })
@@ -38,7 +41,7 @@ Suspension.UpdateData({ ID = vehicle.ID, Throttle = 1, Steer = 0.5 })
 | `Init(initSettings?)` | Starts the loop. Only serial mode is supported. |
 | `Deinit()` | Destroys all vehicles and stops the loop. |
 | `NewSettings()` | Returns a copy of the default settings. |
-| `new(settings, chassis, wheels)` | Returns `{ ID, Chassis }`. Settings are copied. |
+| `new(settings, chassis, wheels)` | Returns `{ ID, Chassis }`. Settings are copied. Each wheel can be an `Attachment` or `{ Attachment, Name? }`; the name defaults to `Attachment.Name`. Wheels with the same name share the same `WheelOverrides` entry. |
 | `UpdateData(update)` | Changes a running vehicle. Unknown IDs are ignored. |
 | `GetWheelStates(id)` | Returns states in the same order as `wheels`. |
 | `Destroy(vehicle)` | Removes the vehicle and what this peer created. |
@@ -52,7 +55,7 @@ Suspension.UpdateData({
 })
 ```
 
-`WheelState`: `Grounded`, `CurrentLength`, `Load`, `Normal`, `Material`.
+`WheelState`: `Name`, `Grounded`, `CurrentLength`, `Load`, `Normal`, `Material`. `Name` is the wheel name supplied to `new`, or the attachment's name when omitted.
 
 ## Settings
 
