@@ -209,12 +209,12 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 		if not force then
 			force = Instance.new("VectorForce")
 			force.Name = "SuspensionForce"
-			force.Attachment0 = attachment
-			force.RelativeTo = Enum.ActuatorRelativeTo.World
-			force.ApplyAtCenterOfMass = false
 			force.Parent = attachment
 			ownsForce = true
 		end
+		force.Attachment0 = attachment
+		force.RelativeTo = Enum.ActuatorRelativeTo.World
+		force.ApplyAtCenterOfMass = false
 		table.insert(vehicle.Wheels, {
 			Attachment = attachment,
 			Force = force,
@@ -259,6 +259,7 @@ function Simulation.update(update: Types.UpdateData)
 	end
 	if update.WheelOverrides then
 		for wheelName, override in update.WheelOverrides do
+			SettingsModule.validateOverride(override)
 			for _, wheel in vehicle.Wheels do
 				if wheel.Attachment.Name == wheelName then
 					wheel.Override = SettingsModule.mergeOverride(wheel.Override, override)
