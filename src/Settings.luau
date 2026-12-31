@@ -97,11 +97,9 @@ function Settings.validate(settings: Types.Settings)
 		assert(type(wheelName) == "string", "WheelOverrides keys must be strings")
 		assert(type(override) == "table", "WheelOverrides values must be tables")
 		Settings.validateOverride(override)
-		local effectiveWheelRadius = override.WheelRadius or settings.WheelRadius
-		if override.CastRadius ~= nil then
-			validateNumber("CastRadius override", override.CastRadius, 0, effectiveWheelRadius)
-			assert(override.CastRadius > 0, "CastRadius override must be positive")
-		end
+		local wheelRadius = override.WheelRadius or settings.WheelRadius
+		local castRadius = override.CastRadius or settings.CastRadius or wheelRadius
+		assert(castRadius > 0 and castRadius <= wheelRadius, "CastRadius override must be positive and no larger than WheelRadius")
 		local effectiveCastType = override.CastType or settings.CastType
 		local effectiveCastShape = override.CastShape or settings.CastShape
 		assert(effectiveCastType ~= "Shape" or (effectiveCastShape ~= nil and effectiveCastShape.Archivable), "CastShape must be an Archivable BasePart when CastType is Shape")
