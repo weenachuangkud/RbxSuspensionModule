@@ -314,7 +314,9 @@ function Simulation.update(update: Types.UpdateData)
 		for wheelName, fields in update.ClearOverrides do
 			assert(type(wheelName) == "string", "ClearOverrides keys must be strings")
 			assert(type(fields) == "table", "ClearOverrides values must be arrays of field names")
-			for _, field in fields do
+			local fieldCount = 0
+			for index, field in fields do
+				assert(type(index) == "number" and index >= 1 and index % 1 == 0, "ClearOverrides values must be arrays")
 				assert(type(field) == "string", "ClearOverrides field names must be strings")
 				local valid = field == "Steered" or field == "Driven" or field == "Throttle" or field == "Steer" or field == "Brake"
 					or field == "DriveTorque" or field == "BrakeTorque" or field == "MaxSteerAngle" or field == "MaxSpeed"
@@ -322,7 +324,9 @@ function Simulation.update(update: Types.UpdateData)
 					or field == "FreeLength" or field == "LimitsEnabled" or field == "MinLength" or field == "MaxLength"
 					or field == "MaxForce" or field == "WheelRadius" or field == "LateralGrip" or field == "LongitudinalGrip"
 				assert(valid, "Unknown wheel override field: " .. field)
+				fieldCount += 1
 			end
+			assert(fieldCount == #fields, "ClearOverrides values must be dense arrays")
 		end
 	end
 
