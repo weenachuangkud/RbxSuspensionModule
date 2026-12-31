@@ -259,8 +259,9 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 
 			local hitResult = result :: RaycastResult
 			local contactPart = hitResult.Instance :: BasePart
-			local chassisVelocity = chassis:GetVelocityAtPosition(hitResult.Position)
-			local surfaceVelocity = contactPart:GetVelocityAtPosition(hitResult.Position)
+			local contactPoint = if castType == "Shape" then origin + down * hitDistance else hitResult.Position
+			local chassisVelocity = chassis:GetVelocityAtPosition(contactPoint)
+			local surfaceVelocity = contactPart:GetVelocityAtPosition(contactPoint)
 			local relativeVelocity = chassisVelocity - surfaceVelocity
 			local tangentVelocity = relativeVelocity - normal * relativeVelocity:Dot(normal)
 			local groundSpeed = tangentVelocity.Magnitude
@@ -282,14 +283,14 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			local shouldStartParkedHold = parkedHoldConditions and groundSpeed < startSpeed
 			if wheel.ParkedHoldPart == nil and shouldStartParkedHold then
 				wheel.ParkedHoldPart = contactPart
-				wheel.ParkedHoldLocalPoint = contactPart.CFrame:PointToObjectSpace(hitResult.Position)
+				wheel.ParkedHoldLocalPoint = contactPart.CFrame:PointToObjectSpace(contactPoint)
 			end
 
 			if wheel.ParkedHoldPart == contactPart and parkedHoldConditions and groundForward.Magnitude > 0 and groundRight.Magnitude > 0 then
 				tireForce = getParkedHoldForce(
 					wheel,
 					contactPart,
-					hitResult.Position,
+					contactPoint,
 					tangentVelocity,
 					groundForward,
 					groundRight,
@@ -301,7 +302,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 				)
 			else
 				clearParkedHold(wheel)
-				local velocity = chassis:GetVelocityAtPosition(hitResult.Position)
+				local velocity = chassis:GetVelocityAtPosition(contactPoint)
 				tireForce = Tire.solve(
 					velocity,
 					chassis.CFrame.LookVector,
