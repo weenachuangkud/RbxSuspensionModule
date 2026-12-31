@@ -89,6 +89,7 @@ export type DebugHandles = {
 	Ray: LineHandleAdornment,
 	Sphere: SphereHandleAdornment?,
 	Shape: BasePart?,
+	ShapeSource: BasePart?,
 }
 
 export type InternalWheel = {
