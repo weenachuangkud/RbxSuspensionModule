@@ -131,6 +131,158 @@ Set `Brake = 1` and `Throttle = 0`. When a wheel is slow enough, the module hold
 
 It can still slide if the slope is very steep or the grip is low. A wheel with its own `Brake` or `Throttle` override uses that instead, so remove the override first.
 
+## Full example: a drivable car
+
+The quick start only shows the basic calls. This is a setup you can use in a game.
+
+```
+ReplicatedStorage
+  Suspension        (this module)
+  CarConfig         (ModuleScript)
+StarterPlayer > StarterCharacterScripts
+  CarClient         (LocalScript)
+Workspace
+  Car               (Part, size 5, 1, 10, not anchored)
+    FL, FR, RL, RR  (Attachments at the bottom corners)
+    DriveSeat       (VehicleSeat, welded to Car with a WeldConstraint, Massless)
+    CarServer       (Script)
+```
+
+`FL` and `FR` go at the front, which is the negative Z side.
+
+### CarConfig: how the car behaves
+
+Both scripts use this, so you only tune the car in one place.
+
+```lua
+local Suspension = require(script.Parent:WaitForChild("Suspension"))
+
+return function(chassis: BasePart)
+    local settings = Suspension.NewSettings()
+    settings.LateralGrip = 2
+    settings.LongitudinalGrip = 2.5
+    settings.WheelOverrides = {
+        FL = { Steered = true },
+        FR = { Steered = true },
+        RL = { Driven = true },
+        RR = { Driven = true },
+    }
+
+    local wheels = {}
+    for _, name in { "FL", "FR", "RL", "RR" } do
+        table.insert(wheels, chassis:WaitForChild(name))
+    end
+    return settings, wheels
+end
+```
+
+### CarServer: parks the car and picks who controls it
+
+```lua
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local Suspension = require(RS:WaitForChild("Suspension"))
+local getConfig = require(RS:WaitForChild("CarConfig"))
+
+local car = script.Parent
+local seat = car:WaitForChild("DriveSeat")
+
+Suspension.Init()
+local settings, wheels = getConfig(car)
+local vehicle = Suspension.new(settings, car, wheels)
+
+local function updateDriver()
+    local occupant = seat.Occupant
+    local player = occupant and Players:GetPlayerFromCharacter(occupant.Parent)
+
+    -- no driver: the server holds the car with the brake on
+    Suspension.UpdateData({
+        ID = vehicle.ID,
+        IsActive = player == nil,
+        Throttle = 0,
+        Steer = 0,
+        Brake = 1,
+    })
+    car:SetNetworkOwner(player)
+end
+
+seat:GetPropertyChangedSignal("Occupant"):Connect(updateDriver)
+updateDriver()
+
+car.Destroying:Connect(function()
+    Suspension.Destroy(vehicle)
+end)
+```
+
+### CarClient: drives the car
+
+```lua
+local RunService = game:GetService("RunService")
+local RS = game:GetService("ReplicatedStorage")
+local Suspension = require(RS:WaitForChild("Suspension"))
+local getConfig = require(RS:WaitForChild("CarConfig"))
+
+local humanoid = script.Parent:WaitForChild("Humanoid")
+local vehicle = nil
+
+Suspension.Init()
+
+local function stop()
+    if vehicle then
+        Suspension.Destroy(vehicle)
+        vehicle = nil
+    end
+end
+
+local connection = RunService.PreSimulation:Connect(function()
+    local seat = humanoid.SeatPart
+    if not (seat and seat.Name == "DriveSeat" and humanoid.Health > 0) then
+        stop()
+        return
+    end
+
+    local car = seat.Parent
+    if vehicle and vehicle.Chassis ~= car then
+        stop()
+    end
+
+    if not vehicle then
+        local settings, wheels = getConfig(car)
+        -- wait until the server's forces have arrived
+        for _, wheel in wheels do
+            if not wheel:FindFirstChild("SuspensionForce") then
+                return
+            end
+        end
+        vehicle = Suspension.new(settings, car, wheels)
+    end
+
+    local throttle = seat.ThrottleFloat
+    local speed = car.AssemblyLinearVelocity:Dot(car.CFrame.LookVector)
+    local brake = 0
+
+    if throttle * speed < 0 and math.abs(speed) > 2 then
+        throttle, brake = 0, 1 -- pressing the opposite way brakes
+    elseif throttle == 0 then
+        brake = if math.abs(speed) < 8 then 1 else 0.35
+    end
+
+    Suspension.UpdateData({
+        ID = vehicle.ID,
+        Throttle = throttle,
+        Steer = seat.SteerFloat,
+        Brake = brake,
+    })
+end)
+
+script.Destroying:Connect(function()
+    connection:Disconnect()
+    stop()
+end)
+```
+
+Press Play and sit on the seat. Use W/S to drive and brake, A/D to steer, and Space to get out.
+
 ## Settings
 
 All of these can also be changed per wheel, except `Debug`.
