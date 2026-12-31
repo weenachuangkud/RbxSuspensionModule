@@ -102,6 +102,46 @@ Suspension.UpdateData({
 
 Wheels with the same name receive the same override. Applying different longitudinal forces at the left and right sides creates yaw torque around the chassis. For a pivot turn, use opposite throttle values, such as `Left = 1` and `Right = -1`.
 
+### Parking on slopes
+
+To park, set the vehicle's `Brake` to `1` and `Throttle` to `0`. When a grounded wheel is nearly stopped, the module holds its contact point against the surface. The hold follows moving platforms.
+
+The hold uses the wheel's `LateralGrip` and `LongitudinalGrip`. Very steep slopes or slippery surfaces can still exceed those limits, so the vehicle may slide. Parking hold only runs while the module is initialized and the vehicle has `IsActive = true`.
+
+```lua
+Suspension.UpdateData({
+    ID = vehicle.ID,
+    Throttle = 0,
+    Brake = 1,
+    IsActive = true,
+})
+```
+
+Per-wheel `Throttle` and `Brake` overrides replace the vehicle values for those wheels. They remain active until removed with `ClearOverrides`; changing the vehicle-level values does not replace an existing wheel override.
+
+```lua
+Suspension.UpdateData({
+    ID = vehicle.ID,
+    ClearOverrides = {
+        Left = { "Throttle", "Brake" },
+    },
+})
+```
+
+### Tank tuning
+
+If a tank turns too slowly when pivoting, lower `LateralFriction` first. Try `4` as a starting point. `LateralGrip` mainly matters after a wheel starts sliding; it limits the maximum lateral force rather than setting how quickly the tire resists sideways motion.
+
+```lua
+Suspension.UpdateData({
+    ID = tank.ID,
+    WheelOverrides = {
+        Left = { LateralFriction = 4 },
+        Right = { LateralFriction = 4 },
+    },
+})
+```
+
 ### Clear a wheel override
 
 ```lua
