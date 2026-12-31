@@ -84,7 +84,7 @@ function Settings.validate(settings: Types.Settings)
 	end
 
 	assert(settings.CastType == "Ray" or settings.CastType == "Sphere" or settings.CastType == "Shape", "CastType must be Ray, Sphere or Shape")
-	if settings.CastRadius ~= nil then validateNumber("CastRadius", settings.CastRadius, 1e-6, settings.WheelRadius) end
+	validateNumber("CastRadius", settings.CastRadius or settings.WheelRadius, 1e-6, settings.WheelRadius)
 	assert(settings.CastShape == nil or (typeof(settings.CastShape) == "Instance" and settings.CastShape:IsA("BasePart")), "CastShape must be a BasePart")
 	assert(settings.CastType ~= "Shape" or settings.CastShape ~= nil, "CastShape is required when CastType is Shape")
 	assert(type(settings.LimitsEnabled) == "boolean", "LimitsEnabled must be a boolean")
