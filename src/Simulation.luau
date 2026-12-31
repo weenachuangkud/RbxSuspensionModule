@@ -100,6 +100,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			verticalSpeed = chassis:GetVelocityAtPosition(origin):Dot(up)
 		end
 
+		local steerAngle = if wheel.Override.Steered then -vehicle.Steer * math.rad(wheelSettings.MaxSteerAngle) else 0
 		local load = 0
 		local tireForce = Vector3.zero
 		if grounded then
@@ -118,7 +119,6 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			local velocity = chassis:GetVelocityAtPosition(origin)
 			local forward = chassis.CFrame.LookVector
 			local right = chassis.CFrame.RightVector
-			local steerAngle = if wheel.Override.Steered then -vehicle.Steer * math.rad(wheelSettings.MaxSteerAngle) else 0
 			tireForce = Tire.solve(
 				velocity,
 				forward,
