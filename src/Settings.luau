@@ -45,10 +45,29 @@ function Settings.copy(settings: Types.Settings): Types.Settings
 	return result
 end
 
-local function validateNumber(name: string, value: any, minimum: number?)
+local function validateNumber(name: string, value: any, minimum: number?, maximum: number?)
 	assert(type(value) == "number" and value == value, name .. " must be a number")
 	if minimum ~= nil then
 		assert(value >= minimum, name .. " must be at least " .. tostring(minimum))
+	end
+	if maximum ~= nil then
+		assert(value <= maximum, name .. " must be at most " .. tostring(maximum))
+	end
+end
+
+function Settings.validateOverride(override: Types.WheelOverride)
+	for key, value in override do
+		if key == "Steered" or key == "Driven" or key == "LimitsEnabled" then
+			assert(type(value) == "boolean", key .. " override must be a boolean")
+		elseif key == "Throttle" or key == "Steer" then
+			validateNumber(key .. " override", value, -1, 1)
+		elseif key == "Brake" then
+			validateNumber(key .. " override", value, 0, 1)
+		elseif key == "Stiffness" or key == "Damping" or key == "FreeLength" or key == "MinLength" or key == "MaxLength" or key == "MaxForce" or key == "WheelRadius" or key == "LateralGrip" or key == "LongitudinalGrip" or key == "DriveTorque" or key == "BrakeTorque" or key == "MaxSteerAngle" or key == "MaxSpeed" or key == "LateralFriction" or key == "LongitudinalFriction" then
+			validateNumber(key .. " override", value, 0)
+		else
+			error("Unknown wheel override field: " .. tostring(key))
+		end
 	end
 end
 
@@ -65,28 +84,10 @@ function Settings.validate(settings: Types.Settings)
 	for wheelName, override in settings.WheelOverrides do
 		assert(type(wheelName) == "string", "WheelOverrides keys must be strings")
 		assert(type(override) == "table", "WheelOverrides values must be tables")
-		for key, value in override do
-			if key == "Steered" or key == "Driven" or key == "LimitsEnabled" then
-				assert(type(value) == "boolean", key .. " override must be a boolean")
-			elseif key == "Stiffness" or key == "Damping" or key == "FreeLength" or key == "MinLength" or key == "MaxLength" or key == "MaxForce" or key == "WheelRadius" or key == "LateralGrip" or key == "LongitudinalGrip" then
-				validateNumber(key .. " override", value, 0)
-			else
-				error("Unknown wheel override field: " .. tostring(key))
-			end
-		end
-	end
-end
-
-
-function Settings.validateOverride(override: Types.WheelOverride)
-	for key, value in override do
-		if key == "Steered" or key == "Driven" or key == "LimitsEnabled" then
-			assert(type(value) == "boolean", key .. " override must be a boolean")
-		elseif key == "Stiffness" or key == "Damping" or key == "FreeLength" or key == "MinLength" or key == "MaxLength" or key == "MaxForce" or key == "WheelRadius" or key == "LateralGrip" or key == "LongitudinalGrip" then
-			validateNumber(key .. " override", value, 0)
-		else
-			error("Unknown wheel override field: " .. tostring(key))
-		end
+		Settings.validateOverride(override)
+		local minLength = override.MinLength or settings.MinLength
+		local maxLength = override.MaxLength or settings.MaxLength
+		assert(minLength <= maxLength, "MinLength override cannot exceed MaxLength")
 	end
 end
 
