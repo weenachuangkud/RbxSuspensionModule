@@ -61,11 +61,15 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 	end
 
 	if not vehicle.IsActive then
-		for _, wheel in vehicle.Wheels do
-			wheel.Force.Force = Vector3.zero
+		if not vehicle.ForcesCleared then
+			for _, wheel in vehicle.Wheels do
+				wheel.Force.Force = Vector3.zero
+			end
+			vehicle.ForcesCleared = true
 		end
 		return
 	end
+	vehicle.ForcesCleared = false
 
 	local settings = vehicle.Settings
 	local params = getRaycastParams(chassis)
@@ -114,7 +118,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			local velocity = chassis:GetVelocityAtPosition(origin)
 			local forward = chassis.CFrame.LookVector
 			local right = chassis.CFrame.RightVector
-			local steerAngle = if wheel.Override.Steered then -vehicle.Steer * wheelSettings.MaxSteerAngle else 0
+			local steerAngle = if wheel.Override.Steered then -vehicle.Steer * math.rad(wheelSettings.MaxSteerAngle) else 0
 			tireForce = Tire.solve(
 				velocity,
 				forward,
@@ -151,7 +155,9 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 
 		if vehicle.DebugEnabled then
 			local handles = getDebugHandles(vehicle, wheel)
-			Debug.update(handles, chassis, origin, origin + direction, origin + down * (currentLength + wheelSettings.WheelRadius), wheelSettings.WheelRadius, grounded)
+			local wheelCenter = origin + down * currentLength
+			local wheelAxle = CFrame.fromAxisAngle(up, steerAngle):VectorToWorldSpace(chassis.CFrame.RightVector)
+			Debug.update(handles, chassis, origin, origin + direction, wheelCenter, wheelAxle, wheelSettings.WheelRadius, grounded)
 		elseif wheel.DebugHandles then
 			Debug.destroy(wheel.DebugHandles)
 			;(wheel :: any).DebugHandles = nil
@@ -198,13 +204,19 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 		Brake = 0,
 		IsActive = true,
 		DebugEnabled = settings.Debug,
+		ForcesCleared = false,
 		CreatedDebug = {},
 	}
 
 	for _, attachment in wheels do
 		assert(attachment:IsA("Attachment"), "wheels must contain Attachments")
-		local existing = attachment:FindFirstChildOfClass("VectorForce") :: VectorForce?
-		local force: VectorForce? = existing
+		local override = settings.WheelOverrides[attachment.Name] or {}
+		local mergedMinLength = override.MinLength or settings.MinLength
+		local mergedMaxLength = override.MaxLength or settings.MaxLength
+		assert(mergedMinLength <= mergedMaxLength, "MinLength override cannot exceed MaxLength")
+
+		local namedForce = attachment:FindFirstChild("SuspensionForce")
+		local force: VectorForce? = if namedForce and namedForce:IsA("VectorForce") then namedForce else nil
 		local ownsForce = false
 		if not force then
 			force = Instance.new("VectorForce")
