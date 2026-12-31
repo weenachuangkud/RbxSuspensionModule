@@ -1,13 +1,10 @@
 --!strict
 
+local Types = require(script.Parent.Types)
+
 local Debug = {}
 
-export type Handles = {
-	Ray: LineHandleAdornment,
-	Sphere: SphereHandleAdornment?,
-	Shape: BasePart?,
-	ShapeSource: BasePart?,
-}
+export type Handles = Types.DebugHandles
 
 local BLUE = Color3.fromRGB(40, 110, 255)
 
