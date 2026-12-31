@@ -1,8 +1,8 @@
 # RbxSuspensionModule
 
-Raycast suspension for Roblox, as an alternative to `SpringConstraint`. Each wheel is an `Attachment` driven by one `VectorForce`, with spring-damper, lateral and longitudinal friction, drive, brake and steering.
+Raycast suspension for Roblox, as an alternative to `SpringConstraint`. Each wheel is an `Attachment` driven by one `VectorForce`, with spring-damper, tire friction, drive, brake and steering.
 
-The library has no server or client scripts. Your handles input, seats and network ownership, all the stuffs yourself with client/server scripts.
+The library has no server or client scripts. Your game handles input, seats and network ownership.
 
 ## Install
 
@@ -13,7 +13,7 @@ Copy `src/` into `ReplicatedStorage` as a ModuleScript named `Suspension` (`init
 ```lua
 local Suspension = require(game:GetService("ReplicatedStorage").Suspension)
 
-Suspension.Init() -- required: without it nothing simulates
+Suspension.Init()
 
 local settings = Suspension.NewSettings()
 settings.WheelOverrides = {
@@ -25,7 +25,7 @@ settings.WheelOverrides = {
 
 local chassis = workspace.Chassis
 local vehicle = Suspension.new(settings, chassis, {
-    chassis.FL, -- uses Attachment.Name ("FL")
+    chassis.FL,
     chassis.FR,
     { Attachment = chassis.RL, Name = "RearLeft" },
     { Attachment = chassis.RR, Name = "RearRight" },
@@ -41,23 +41,85 @@ Suspension.UpdateData({ ID = vehicle.ID, Throttle = 1, Steer = 0.5 })
 | `Init(initSettings?)` | Starts the loop. Only serial mode is supported. |
 | `Deinit()` | Destroys all vehicles and stops the loop. |
 | `NewSettings()` | Returns a copy of the default settings. |
-| `new(settings, chassis, wheels)` | Returns `{ ID, Chassis }`. Settings are copied. Each wheel can be an `Attachment` or `{ Attachment, Name? }`; the name defaults to `Attachment.Name`. Wheels with the same name share the same `WheelOverrides` entry. |
-| `UpdateData(update)` | Changes a running vehicle. Unknown IDs are ignored. |
+| `new(settings, chassis, wheels)` | Returns `{ ID, Chassis }`. Settings are copied. Each wheel can be an `Attachment` or `{ Attachment, Name? }`; the name defaults to `Attachment.Name`. Duplicate Attachment instances are rejected. Wheels with the same name share override updates. |
+| `UpdateData(update)` | Changes a running vehicle. Unknown IDs and wheel names are ignored. |
 | `GetWheelStates(id)` | Returns states in the same order as `wheels`. |
 | `Destroy(vehicle)` | Removes the vehicle and what this peer created. |
 
-`UpdateData` fields: `ID`, `Throttle` (-1 to 1), `Steer` (-1 to 1, positive is right), `Brake` (0 to 1), `IsActive`, `Debug`, `WheelOverrides`.
+`UpdateData` vehicle-level fields: `ID`, `Throttle` (-1 to 1), `Steer` (-1 to 1, positive is right), `Brake` (0 to 1), `IsActive`, `Debug`, `WheelOverrides`, and `ClearOverrides`.
+
+## Per-wheel overrides
+
+Every wheel can override the vehicle's control and tuning values. An override replaces the vehicle value for that wheel only. If a field is not overridden, that wheel uses the vehicle value.
+
+Available fields:
+
+- Controls: `Throttle` (-1 to 1), `Steer` (-1 to 1), `Brake` (0 to 1).
+- Drive and steering: `DriveTorque`, `BrakeTorque`, `MaxSteerAngle` (degrees), `MaxSpeed`.
+- Tire: `LateralFriction`, `LongitudinalFriction`, `LateralGrip`, `LongitudinalGrip`.
+- Suspension: `Stiffness`, `Damping`, `FreeLength`, `LimitsEnabled`, `MinLength`, `MaxLength`, `MaxForce`, `WheelRadius`.
+- Flags: `Driven`, `Steered`.
+
+`Driven` must be true for a wheel to receive drive torque. `Steered` must be true for its tire direction to use the wheel's effective `Steer` and `MaxSteerAngle`. These flags default to false. Only `Throttle` and `Steer` accept negative values; all other numeric override values must be non-negative, and `Brake` must be between 0 and 1.
+
+`WheelOverrides` sets or replaces only the supplied fields. `ClearOverrides` removes listed fields, making those fields fall back to the vehicle-level value again. If the same field appears in both tables in one update, the value in `WheelOverrides` wins.
 
 ```lua
 Suspension.UpdateData({
     ID = vehicle.ID,
-    WheelOverrides = { RearLeft = { LateralGrip = 0.6 } },
+    WheelOverrides = {
+        RearLeft = { LateralGrip = 0.6, DriveTorque = 1200 },
+    },
+    ClearOverrides = {
+        RearLeft = { "LateralGrip" },
+    },
 })
 ```
 
-`WheelState`: `Name`, `Grounded`, `CurrentLength`, `Load`, `Normal`, `Material`. `Name` is the wheel name supplied to `new`, or the attachment's name when omitted.
+The example clears `LateralGrip` but sets `DriveTorque`. Clearing and setting the same field in one update sets the new value. Unknown field names in `ClearOverrides` are rejected.
 
-## Settings
+### Tank differential drive
+
+A tank does not need steering wheels. Give the left and right track wheels distinct names and mark them as driven. Then send different per-wheel throttle values. Positive values drive forward, negative values reverse. Opposite values rotate the tank in place.
+
+```lua
+local tank = Suspension.new(settings, chassis, {
+    { Attachment = chassis.LeftFront, Name = "Left" },
+    { Attachment = chassis.LeftRear, Name = "Left" },
+    { Attachment = chassis.RightFront, Name = "Right" },
+    { Attachment = chassis.RightRear, Name = "Right" },
+})
+
+-- leftInput and rightInput are calculated by your tank controls, each in -1..1.
+Suspension.UpdateData({
+    ID = tank.ID,
+    WheelOverrides = {
+        Left = { Driven = true, Throttle = leftInput, Steered = false },
+        Right = { Driven = true, Throttle = rightInput, Steered = false },
+    },
+})
+```
+
+Wheels with the same name receive the same override. Applying different longitudinal forces at the left and right sides creates yaw torque around the chassis. For a pivot turn, use opposite throttle values, such as `Left = 1` and `Right = -1`.
+
+### Clear a wheel override
+
+```lua
+Suspension.UpdateData({
+    ID = vehicle.ID,
+    ClearOverrides = {
+        RearLeft = { "Throttle", "DriveTorque" },
+    },
+})
+```
+
+The cleared fields now use the vehicle-level `Throttle` and `DriveTorque`.
+
+## Wheel state
+
+`WheelState` contains `Name`, `Grounded`, `CurrentLength`, `Load`, `Normal`, and `Material`. `Name` is the wheel name supplied to `new`, or the attachment's name when omitted.
+
+## Default settings
 
 | Name | Default | Per wheel |
 | --- | --- | --- |
@@ -71,15 +133,13 @@ Suspension.UpdateData({
 | WheelRadius | 1 | yes |
 | LateralGrip | 1.2 | yes |
 | LongitudinalGrip | 1.8 | yes |
-| LateralFriction | 10 | no |
-| LongitudinalFriction | 0.5 | no |
-| DriveTorque | 1000 | no |
-| BrakeTorque | 700 | no |
-| MaxSteerAngle | 30, in degrees | no |
-| MaxSpeed | 80 | no |
-| Debug | false | no |
-
-`Steered` and `Driven` are override-only and default to false.
+| LateralFriction | 10 | yes |
+| LongitudinalFriction | 0.5 | yes |
+| DriveTorque | 1000 | yes |
+| BrakeTorque | 700 | yes |
+| MaxSteerAngle | 30 degrees | yes |
+| MaxSpeed | 80 studs/s | yes |
+| Debug | false | vehicle |
 
 ## Networking
 
