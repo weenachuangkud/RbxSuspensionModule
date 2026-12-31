@@ -81,6 +81,7 @@ export type InternalVehicle = {
 	Brake: number,
 	IsActive: boolean,
 	DebugEnabled: boolean,
+	ForcesCleared: boolean,
 	CreatedDebug: { Instance },
 }
 
