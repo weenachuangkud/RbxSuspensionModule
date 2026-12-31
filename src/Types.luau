@@ -40,6 +40,11 @@ export type InitSettings = {
 	SimulationMode: ("Serial" | "Parallel")?,
 }
 
+export type WheelInput = Attachment | {
+	Attachment: Attachment,
+	Name: string?,
+}
+
 export type VehicleData = {
 	ID: number,
 	Chassis: BasePart,
@@ -56,6 +61,7 @@ export type UpdateData = {
 }
 
 export type WheelState = {
+	Name: string,
 	Grounded: boolean,
 	CurrentLength: number,
 	Load: number,
@@ -65,6 +71,7 @@ export type WheelState = {
 
 export type InternalWheel = {
 	Attachment: Attachment,
+	Name: string,
 	Force: VectorForce,
 	OwnsForce: boolean,
 	Override: WheelOverride,
