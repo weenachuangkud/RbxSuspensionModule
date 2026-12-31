@@ -190,6 +190,8 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 		local attachment = wheel.Attachment
 		if not attachment.Parent then
 			clearParkedHold(wheel)
+			clearDebug(wheel)
+			clearCastShape(wheel)
 			wheel.Force.Force = Vector3.zero
 			continue
 		end
