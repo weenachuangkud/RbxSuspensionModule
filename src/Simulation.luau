@@ -401,6 +401,11 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 		seenAttachments[attachment] = true
 
 		local override = settings.WheelOverrides[wheelName] or {}
+		local effective = table.clone(settings)
+		for key, value in override do (effective :: any)[key] = value end
+		assert(effective.CastType ~= "Shape" or effective.CastShape ~= nil, "CastShape is required when CastType is Shape")
+		local effectiveRadius = effective.CastRadius or effective.WheelRadius
+		assert(effectiveRadius > 0 and effectiveRadius <= effective.WheelRadius, "CastRadius must be positive and no larger than WheelRadius")
 		local mergedMinLength = override.MinLength or settings.MinLength
 		local mergedMaxLength = override.MaxLength or settings.MaxLength
 		assert(mergedMinLength <= mergedMaxLength, "MinLength override cannot exceed MaxLength")
@@ -500,7 +505,7 @@ function Simulation.update(update: Types.UpdateData)
 			for index, field in fields do
 				assert(type(index) == "number" and index >= 1 and index % 1 == 0, "ClearOverrides values must be arrays")
 				assert(type(field) == "string", "ClearOverrides field names must be strings")
-				local valid = field == "Steered" or field == "Driven" or field == "Throttle" or field == "Steer" or field == "Brake"
+				local valid = field == "CastType" or field == "CastRadius" or field == "CastShape" or field == "Steered" or field == "Driven" or field == "Throttle" or field == "Steer" or field == "Brake"
 					or field == "DriveTorque" or field == "BrakeTorque" or field == "MaxSteerAngle" or field == "MaxSpeed"
 					or field == "LateralFriction" or field == "LongitudinalFriction" or field == "Stiffness" or field == "Damping"
 					or field == "FreeLength" or field == "LimitsEnabled" or field == "MinLength" or field == "MaxLength"
