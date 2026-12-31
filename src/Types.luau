@@ -100,6 +100,7 @@ export type InternalWheel = {
 	Override: WheelOverride,
 	ParkedHoldPart: BasePart?,
 	ParkedHoldLocalPoint: Vector3?,
+	SmoothedNormal: Vector3?,
 	CastShapePart: BasePart?,
 	CastShapeSource: BasePart?,
 	DebugHandles: DebugHandles?,
