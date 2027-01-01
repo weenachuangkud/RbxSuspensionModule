@@ -41,9 +41,10 @@ local function updateArrow(
 	cone: ConeHandleAdornment,
 	origin: Vector3,
 	vector: Vector3,
-	length: number
+	scale: number
 )
 	local magnitude = vector.Magnitude
+	local length = magnitude / scale
 	if magnitude <= 1e-4 or length <= 1e-4 then
 		line.Visible = false
 		cone.Visible = false
@@ -54,12 +55,12 @@ local function updateArrow(
 	local headLength = math.min(length * 0.3, 0.35)
 	local lineLength = math.max(length - headLength, 0)
 	local endpoint = origin + direction * length
-	local lineFrame = CFrame.lookAlong(origin, direction)
+	local reference = if math.abs(direction:Dot(Vector3.yAxis)) < 0.95 then Vector3.yAxis else Vector3.xAxis
+	local lineFrame = CFrame.lookAlong(origin, direction, reference)
 	line.CFrame = toLocal(chassis, lineFrame)
 	line.Length = lineLength
 	line.Visible = lineLength > 1e-4
 
-	local reference = if math.abs(direction:Dot(Vector3.yAxis)) < 0.95 then Vector3.yAxis else Vector3.xAxis
 	local right = direction:Cross(reference).Unit
 	local back = right:Cross(direction).Unit
 	local coneCenter = endpoint - direction * (headLength * 0.5)
@@ -133,7 +134,7 @@ function Debug.update(
 	if handles.Shape then handles.Shape.Transparency = 1 end
 
 	if castType == "Ray" then
-		updateArrow(chassis, handles.RayLine, handles.RayCone, origin, contactPoint - origin, hitDistance)
+		updateArrow(chassis, handles.RayLine, handles.RayCone, origin, contactPoint - origin, 1)
 	elseif castType == "Sphere" then
 		handles.Sphere.CFrame = toLocal(chassis, CFrame.new(origin + up * castRadius + down * hitDistance))
 		handles.Sphere.Radius = castRadius
@@ -159,8 +160,8 @@ function Debug.update(
 		shape.Transparency = 0.5
 	end
 
-	updateArrow(chassis, handles.SpringLine, handles.SpringCone, contactPoint, springForce, springForce.Magnitude / forceScale)
-	updateArrow(chassis, handles.TireLine, handles.TireCone, contactPoint, tireForce, tireForce.Magnitude / forceScale)
+	updateArrow(chassis, handles.SpringLine, handles.SpringCone, contactPoint, springForce, forceScale)
+	updateArrow(chassis, handles.TireLine, handles.TireCone, contactPoint, tireForce, forceScale)
 
 	if limitsEnabled then
 		updateLimit(chassis, handles.MinLimit, origin + down * minLength)
