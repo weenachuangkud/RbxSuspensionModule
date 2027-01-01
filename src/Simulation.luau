@@ -463,7 +463,11 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 				if castType == "Shape" then wheelSettings.CastShape else nil,
 				normal * load,
 				tireForce,
-				settings.DebugForceScale
+				settings.DebugForceScale,
+				wheelSettings.LimitsEnabled,
+				wheelSettings.MinLength,
+				wheelSettings.MaxLength,
+				currentLength
 			)
 		elseif wheel.DebugHandles then
 			clearDebug(wheel)
