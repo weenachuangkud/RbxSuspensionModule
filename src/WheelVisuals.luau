@@ -16,6 +16,7 @@ type PreparedWheel = {
 	Name: string,
 	VisualWheelOffset: CFrame,
 	Radius: number,
+	MaxLength: number,
 	Length: number,
 	Steered: boolean,
 	MaxSteerAngle: number,
@@ -212,11 +213,11 @@ local function step(self: Controller, deltaTime: number)
 
 	for _, wheel in self.Wheels do
 		local origin = wheel.Attachment.WorldPosition
-		local rayLength = wheel.Radius + wheel.Length
+		local rayLength = wheel.Radius + wheel.MaxLength
 		local result = workspace:Raycast(origin, down * rayLength, params)
 		local targetLength = if result
-			then math.clamp(result.Distance - wheel.Radius, 0, wheel.Length)
-			else wheel.Length
+			then math.clamp(result.Distance - wheel.Radius, 0, wheel.MaxLength)
+			else wheel.MaxLength
 
 		local alpha = 1 - math.exp(-18 * deltaTime)
 		wheel.Length += (targetLength - wheel.Length) * alpha
@@ -260,6 +261,7 @@ function WheelVisuals.new(chassis: BasePart, settings: Types.Settings, wheels: {
 				Clone = clone,
 				Motor = motor,
 				Radius = config.Radius,
+				MaxLength = config.Length,
 				Length = config.Length,
 				Steered = config.Steered,
 				MaxSteerAngle = config.MaxSteerAngle,
