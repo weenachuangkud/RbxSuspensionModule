@@ -452,7 +452,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			local castEnd = origin + down * hitDistance
 			Debug.updateRay(handles, chassis, origin, castEnd)
 			if castType == "Sphere" then
-				Debug.updateSphere(handles, chassis, castEnd, castRadius)
+				Debug.updateSphere(handles, chassis, origin + up * castRadius + down * hitDistance, castRadius)
 			elseif castType == "Shape" then
 				Debug.updateShape(handles, chassis, wheelSettings.CastShape :: BasePart, (shapeFrame :: CFrame) + down * hitDistance)
 			else
