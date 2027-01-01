@@ -115,29 +115,6 @@ local function updateVisual(wheel: InternalWheel, chassis: BasePart, wheelSettin
 		* (wheelSettings.VisualWheelOffset or CFrame.identity)
 end
 
-local function getVisualCastResult(wheel: InternalWheel, chassis: BasePart, wheelSettings: Types.Settings, params: RaycastParams): RaycastResult?
-	local origin = wheel.Attachment.WorldPosition
-	local up = chassis.CFrame.UpVector
-	local down = -up
-	local radius = wheelSettings.WheelRadius
-	local lengthLimit = if wheelSettings.LimitsEnabled then wheelSettings.MaxLength else wheelSettings.FreeLength
-	local rayLength = radius + lengthLimit
-	if wheelSettings.CastType == "Sphere" then
-		local castRadius = wheelSettings.CastRadius or radius
-		return workspace:Spherecast(origin + up * castRadius, castRadius, down * rayLength, params)
-	elseif wheelSettings.CastType == "Shape" then
-		local source = wheelSettings.CastShape :: BasePart
-		local steerValue = if wheel.Override.Steer ~= nil then wheel.Override.Steer else 0
-		local steerAngle = if wheelSettings.Steered then -steerValue * math.rad(wheelSettings.MaxSteerAngle) else 0
-		local frame = getShapeFrame(origin, chassis, steerAngle)
-		local extent = getShapeExtent(source, frame, up)
-		local castShape = getCastShape(wheel, source)
-		castShape.CFrame = frame + up * extent
-		return workspace:Shapecast(castShape, down * rayLength, getRaycastParams(chassis, source))
-	end
-	return workspace:Raycast(origin, down * rayLength, params)
-end
-
 local function getRaycastParams(chassis: BasePart, extraExcluded: Instance?): RaycastParams
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -204,6 +181,29 @@ local function getCastShape(wheel: InternalWheel, source: BasePart): BasePart
 	clone.Parent = workspace
 	wheel.CastShapePart = clone; wheel.CastShapeSource = source
 	return clone
+end
+
+local function getVisualCastResult(wheel: InternalWheel, chassis: BasePart, wheelSettings: Types.Settings, params: RaycastParams): RaycastResult?
+	local origin = wheel.Attachment.WorldPosition
+	local up = chassis.CFrame.UpVector
+	local down = -up
+	local radius = wheelSettings.WheelRadius
+	local lengthLimit = if wheelSettings.LimitsEnabled then wheelSettings.MaxLength else wheelSettings.FreeLength
+	local rayLength = radius + lengthLimit
+	if wheelSettings.CastType == "Sphere" then
+		local castRadius = wheelSettings.CastRadius or radius
+		return workspace:Spherecast(origin + up * castRadius, castRadius, down * rayLength, params)
+	elseif wheelSettings.CastType == "Shape" then
+		local source = wheelSettings.CastShape :: BasePart
+		local steerValue = if wheel.Override.Steer ~= nil then wheel.Override.Steer else 0
+		local steerAngle = if wheelSettings.Steered then -steerValue * math.rad(wheelSettings.MaxSteerAngle) else 0
+		local frame = getShapeFrame(origin, chassis, steerAngle)
+		local extent = getShapeExtent(source, frame, up)
+		local castShape = getCastShape(wheel, source)
+		castShape.CFrame = frame + up * extent
+		return workspace:Shapecast(castShape, down * rayLength, getRaycastParams(chassis, source))
+	end
+	return workspace:Raycast(origin, down * rayLength, params)
 end
 
 local function getParkedHoldForce(
@@ -467,8 +467,10 @@ end
 function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: { Types.WheelInput }): Types.VehicleData
 	assert(typeof(chassis) == "Instance" and chassis:IsA("BasePart"), "chassis must be a BasePart")
 	assert(type(wheels) == "table" and #wheels > 0, "at least one wheel Attachment is required")
+	SettingsModule.validate(settings)
 
-	local preparedWheels: { { Attachment: Attachment, Name: string, Override: Types.WheelOverride } } = {}
+	local isClient = RunService:IsClient()
+	local preparedWheels: { { Attachment: Attachment, Name: string, Override: Types.WheelOverride, VisualSource: Types.WheelModel?, VisualOffset: CFrame } } = {}
 	local seenAttachments: { [Attachment]: boolean } = {}
 	for _, wheelInput in wheels do
 		local attachment: Attachment
@@ -482,27 +484,51 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 			assert(type(wheelInput) == "table", "each wheel must be an Attachment or wheel config")
 			local wheelConfig = wheelInput :: { Attachment: Attachment, Name: string? }
 			assert(typeof(wheelConfig.Attachment) == "Instance" and wheelConfig.Attachment:IsA("Attachment"), "wheel config Attachment must be an Attachment")
-			assert(wheelConfig.Name == nil or type(wheelConfig.Name) == "string", "wheel config Name must be a string")
+			assert(wheelConfig.Name == nil or (type(wheelConfig.Name) == "string" and wheelConfig.Name ~= ""), "wheel config Name must be a non-empty string")
 			attachment = wheelConfig.Attachment
 			wheelName = wheelConfig.Name or attachment.Name
 		end
 
+		assert(attachment:IsDescendantOf(chassis), "wheel Attachment must be inside the chassis")
 		assert(not seenAttachments[attachment], "the same wheel Attachment cannot be listed more than once")
 		seenAttachments[attachment] = true
 
 		local override = settings.WheelOverrides[wheelName] or {}
+		local visualSource = if isClient then (override.Wheel or settings.Wheel) else nil
+		validateVisualSource(visualSource)
 		table.insert(preparedWheels, {
 			Attachment = attachment,
 			Name = wheelName,
 			Override = table.clone(override),
+			VisualSource = visualSource,
+			VisualOffset = override.VisualWheelOffset or settings.VisualWheelOffset,
 		})
 	end
 
+	-- Build all visual clones before creating or changing any suspension forces.
+	local stagedVisuals: { { Clone: Types.WheelModel, MainPart: BasePart, Motor: Motor6D } } = {}
+	local success, failure = pcall(function()
+		if isClient then
+			for _, prepared in preparedWheels do
+				if prepared.VisualSource then
+					local clone, mainPart, motor = createVisual(chassis, prepared.Attachment, prepared.Name, prepared.VisualSource, prepared.VisualOffset)
+					table.insert(stagedVisuals, { Clone = clone, MainPart = mainPart, Motor = motor })
+				else
+					table.insert(stagedVisuals, { Clone = nil :: any, MainPart = nil :: any, Motor = nil :: any })
+				end
+			end
+		end
+	end)
+	if not success then
+		for _, visual in stagedVisuals do
+			if visual.Motor then Motor6DCache.Return(visual.Motor) end
+			if visual.Clone then visual.Clone:Destroy() end
+		end
+		error(failure, 0)
+	end
+
 	nextId += 1
-	local handle: Types.VehicleData = {
-		ID = nextId,
-		Chassis = chassis,
-	}
+	local handle: Types.VehicleData = { ID = nextId, Chassis = chassis }
 	local vehicle: InternalVehicle = {
 		Handle = handle,
 		Settings = SettingsModule.copy(settings),
@@ -515,7 +541,7 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 		ForcesCleared = false,
 	}
 
-	for _, preparedWheel in preparedWheels do
+	for index, preparedWheel in preparedWheels do
 		local attachment = preparedWheel.Attachment
 		local namedForce = attachment:FindFirstChild("SuspensionForce")
 		local force: VectorForce? = if namedForce and namedForce:IsA("VectorForce") then namedForce else nil
@@ -529,6 +555,7 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 		force.Attachment0 = attachment
 		force.RelativeTo = Enum.ActuatorRelativeTo.World
 		force.ApplyAtCenterOfMass = false
+		local visual = if isClient then stagedVisuals[index] else nil
 		table.insert(vehicle.Wheels, {
 			Attachment = attachment,
 			Force = force,
@@ -537,6 +564,15 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 			Override = preparedWheel.Override,
 			CastShapePart = nil,
 			CastShapeSource = nil,
+			DebugHandles = nil,
+			VisualClone = if visual then visual.Clone else nil,
+			VisualMainPart = if visual then visual.MainPart else nil,
+			VisualMotor = if visual then visual.Motor else nil,
+			VisualLength = settings.FreeLength,
+			VisualSpin = 0,
+			ParkedHoldPart = nil,
+			ParkedHoldLocalPoint = nil,
+			SmoothedNormal = nil,
 			State = {
 				Name = preparedWheel.Name,
 				Grounded = false,
