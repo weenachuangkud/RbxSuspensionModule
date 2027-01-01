@@ -55,6 +55,15 @@ export type InitSettings = {
 	SimulationMode: ("Serial" | "Parallel")?,
 }
 
+export type WheelModel = BasePart | Model
+
+export type VisualWheel = {
+	Attachment: Attachment,
+	Wheel: WheelModel,
+	Name: string?,
+	VisualWheelOffset: CFrame?,
+}
+
 export type WheelInput = Attachment | {
 	Attachment: Attachment,
 	Name: string?,
