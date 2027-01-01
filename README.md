@@ -385,7 +385,8 @@ All of these can also be changed per wheel, except `Debug`.
 | `BrakeTorque` | 700 | Brake power per wheel |
 | `MaxSteerAngle` | 30 | Turning angle in degrees |
 | `MaxSpeed` | 80 | Engine stops pushing above this speed |
-| `Debug` | false | Shows the red cast line and the blue sphere or shape (whole vehicle) |
+| `Debug` | false | Shows cast and force visualizers (whole vehicle) |
+| `DebugForceScale` | 500 | Force per stud of arrow length; lower values draw longer arrows |
 
 ## Cast types
 
@@ -404,7 +405,14 @@ settings.CastType = "Shape"
 settings.CastShape = workspace.WheelCastShape
 ```
 
-All cast types use the same suspension length on flat ground. Debug mode keeps the red cast line and shows a blue sphere or shape for the selected cast type.
+All cast types use the same suspension length on flat ground.
+
+When `Debug = true`, each wheel redraws its visualizers every simulation step using `WireframeHandleAdornment` with `AlwaysOnTop = true`:
+- Blue: ray line, sphere rings, or cylinder outline for the cast.
+- Green: spring force arrow.
+- Pink: tire force arrow.
+
+Arrow length is the force magnitude divided by `DebugForceScale`. The default is 500 force units per stud. Debug geometry is cleared before each redraw and destroyed when debugging is disabled. Debug visualizers do not affect suspension physics.
 
 ## Multiplayer
 
