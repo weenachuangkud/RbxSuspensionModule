@@ -390,11 +390,16 @@ local function addCar(car)
         end
 
         local override = overrides[name] or {}
+        local limitsEnabled = override.LimitsEnabled
+        if limitsEnabled == nil then
+            limitsEnabled = settings.LimitsEnabled
+        end
+
         table.insert(wheelConfigs, {
             Attachment = attachment,
             Motor = motor,
             Radius = override.WheelRadius or settings.WheelRadius,
-            MaxLength = if (override.LimitsEnabled ~= nil and override.LimitsEnabled or override.LimitsEnabled == nil and settings.LimitsEnabled)
+            MaxLength = if limitsEnabled
                 then (override.MaxLength or settings.MaxLength)
                 else (override.FreeLength or settings.FreeLength),
             Steered = override.Steered == true,
