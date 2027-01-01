@@ -180,7 +180,7 @@ return function(car)
 end
 ```
 
-You can use `settings.Wheel` for one shared wheel model. A per-wheel `Wheel` override replaces it. `VisualWheelOffset` works the same way.
+You can use `settings.Wheel` for one shared wheel model. A per-wheel `Wheel` override replaces it. Set `ShowWheel = false` globally or per wheel to remove its visual clone and return its Motor6D; setting it to `true` creates the visual again. This does not change suspension physics. `VisualWheelOffset` works the same way.
 
 ### CarServer
 
@@ -340,7 +340,7 @@ The server creates `SteerEvent` before clients use it. It accepts steering only 
 
 On clients, each wheel model is cloned. The original is never changed. The clone's parts become unanchored, massless and non-collidable, non-queryable and non-touchable. Old joints are removed, the other parts are welded to the main part, and a Motor6D joins the main part to the chassis. Models need a PrimaryPart. The module does not resize parts. Keep each wheel model’s local X axis along its axle because the module spins the wheel around X.
 
-To change a wheel model while the vehicle is running, update its `Wheel` override. The old clone and Motor6D are removed and replaced only when the model reference changes:
+To change a wheel model or visibility while the vehicle is running, update its `Wheel` or `ShowWheel` override. The old clone and Motor6D are removed and replaced only when the model reference changes:
 
 ```lua
 Suspension.UpdateData({
@@ -372,6 +372,7 @@ All of these can also be changed per wheel, except `Debug`.
 | `MaxForce` | no limit | Strongest push from the spring |
 | `WheelRadius` | 1 | Wheel size |
 | `Wheel` | nil | A BasePart or Model cloned for each wheel on clients |
+| `ShowWheel` | true | Shows or hides that wheel's visual clone; physics is unchanged |
 | `VisualWheelOffset` | identity | Extra visual-only CFrame offset |
 | `CastType` | `"Ray"` | Cast method: `"Ray"`, `"Sphere"` or `"Shape"` |
 | `CastRadius` | `WheelRadius` | Sphere radius; must be positive and no larger than `WheelRadius` |
