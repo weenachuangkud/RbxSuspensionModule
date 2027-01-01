@@ -61,10 +61,7 @@ local function updateArrow(
 	line.Length = lineLength
 	line.Visible = lineLength > 1e-4
 
-	local right = direction:Cross(reference).Unit
-	local back = right:Cross(direction).Unit
-	local coneCenter = endpoint - direction * (headLength * 0.5)
-	cone.CFrame = toLocal(chassis, CFrame.fromMatrix(coneCenter, right, direction, back))
+	cone.CFrame = toLocal(chassis, CFrame.lookAlong(endpoint - direction * headLength, direction, reference))
 	cone.Height = headLength
 	cone.Radius = headLength * 0.4
 	cone.Visible = true
@@ -77,8 +74,8 @@ local function createLimit(chassis: BasePart, name: string): CylinderHandleAdorn
 	return cylinder
 end
 
-local function updateLimit(chassis: BasePart, cylinder: CylinderHandleAdornment, position: Vector3)
-	cylinder.CFrame = toLocal(chassis, CFrame.new(position))
+local function updateLimit(chassis: BasePart, cylinder: CylinderHandleAdornment, position: Vector3, up: Vector3)
+	cylinder.CFrame = toLocal(chassis, CFrame.lookAlong(position, up, chassis.CFrame.RightVector))
 	cylinder.Visible = true
 end
 
@@ -144,6 +141,9 @@ function Debug.update(
 		if handles.ShapeSource ~= castShape or not handles.Shape then
 			if handles.Shape then handles.Shape:Destroy() end
 			local clone = castShape:Clone()
+			for _, descendant in clone:GetDescendants() do
+				descendant:Destroy()
+			end
 			clone.Name = "SuspensionShapeDebug"
 			clone.Anchored = true
 			clone.CanCollide = false
@@ -164,8 +164,8 @@ function Debug.update(
 	updateArrow(chassis, handles.TireLine, handles.TireCone, contactPoint, tireForce, forceScale)
 
 	if limitsEnabled then
-		updateLimit(chassis, handles.MinLimit, origin + down * minLength)
-		updateLimit(chassis, handles.MaxLimit, origin + down * maxLength)
+		updateLimit(chassis, handles.MinLimit, origin + down * minLength, up)
+		updateLimit(chassis, handles.MaxLimit, origin + down * maxLength, up)
 	else
 		handles.MinLimit.Visible = false
 		handles.MaxLimit.Visible = false
