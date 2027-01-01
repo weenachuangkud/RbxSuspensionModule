@@ -147,11 +147,20 @@ end
 
 
 local function clearDebug(wheel: InternalWheel)
-	if wheel.DebugHandles then Debug.destroy(wheel.DebugHandles); wheel.DebugHandles = nil end
+	if wheel.DebugHandles then
+		pcall(Debug.destroy, wheel.DebugHandles)
+		wheel.DebugHandles = nil
+	end
 end
 
 local function clearCastShape(wheel: InternalWheel)
-	if wheel.CastShapePart then wheel.CastShapePart:Destroy(); wheel.CastShapePart = nil; wheel.CastShapeSource = nil end
+	if wheel.CastShapePart then
+		pcall(function()
+			wheel.CastShapePart:Destroy()
+		end)
+		wheel.CastShapePart = nil
+		wheel.CastShapeSource = nil
+	end
 end
 
 local function clearParkedHold(wheel: InternalWheel)
