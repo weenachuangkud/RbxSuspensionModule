@@ -95,11 +95,17 @@ export type WheelState = {
 }
 
 export type DebugHandles = {
-	Cast: WireframeHandleAdornment,
-	Spring: WireframeHandleAdornment,
-	Tire: WireframeHandleAdornment,
-	Limits: WireframeHandleAdornment,
-	Cross: WireframeHandleAdornment,
+	RayLine: LineHandleAdornment,
+	RayCone: ConeHandleAdornment,
+	SpringLine: LineHandleAdornment,
+	SpringCone: ConeHandleAdornment,
+	TireLine: LineHandleAdornment,
+	TireCone: ConeHandleAdornment,
+	Sphere: SphereHandleAdornment,
+	Shape: BasePart?,
+	ShapeSource: BasePart?,
+	MinLimit: CylinderHandleAdornment,
+	MaxLimit: CylinderHandleAdornment,
 }
 
 export type InternalWheel = {
