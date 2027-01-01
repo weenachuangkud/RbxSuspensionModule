@@ -461,7 +461,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 				castRadius,
 				shapeFrame,
 				if castType == "Shape" then wheelSettings.CastShape else nil,
-				normal * (load + bumpForce),
+				normal * load,
 				tireForce,
 				settings.DebugForceScale
 			)
