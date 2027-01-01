@@ -17,6 +17,7 @@ local function getFolders(): (Folder, Folder)
 	motorFolder = nil
 	wheelFolder = nil
 	Motor6DCache.WheelFolder = nil
+	table.clear(pool)
 
 	root = Instance.new("Folder")
 	root.Name = "SuspensionVisuals"
@@ -44,11 +45,19 @@ end
 function Motor6DCache.Get(): Motor6D
 	local folder = getFolders()
 	local motor = table.remove(pool)
+	if motor then
+		local ok = pcall(function()
+			motor.Parent = folder
+		end)
+		if not ok then
+			motor = nil
+		end
+	end
 	if not motor then
 		motor = Instance.new("Motor6D")
+		motor.Parent = folder
 	end
 	inUse[motor] = true
-	motor.Parent = folder
 	return motor
 end
 
