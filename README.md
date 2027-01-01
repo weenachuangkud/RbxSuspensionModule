@@ -242,10 +242,12 @@ local Suspension = require(RS:WaitForChild("Suspension"))
 local getConfig = require(RS:WaitForChild("CarConfig"))
 
 local vehicles = {}
+local pending = {}
 Suspension.Init()
 
 local function addCar(car)
-    if not car:IsA("BasePart") or car.Name ~= "Car" or vehicles[car] then return end
+    if not car:IsA("BasePart") or car.Name ~= "Car" or vehicles[car] or pending[car] then return end
+    pending[car] = true
     task.spawn(function()
         local settings, wheels = getConfig(car)
         while car.Parent do
@@ -256,8 +258,10 @@ local function addCar(car)
             if ready then break end
             task.wait()
         end
-        if not car.Parent or vehicles[car] then return end
-        vehicles[car] = { Vehicle = Suspension.new(settings, car, wheels), Seat = nil, SteerConnection = nil }
+        if not car.Parent or vehicles[car] then pending[car] = nil return end
+        local steerEvent = car:WaitForChild("SteerEvent")
+        vehicles[car] = { Vehicle = Suspension.new(settings, car, wheels), Seat = nil, SteerConnection = nil, SteerEvent = steerEvent }
+        pending[car] = nil
     end)
 end
 
@@ -279,16 +283,16 @@ RunService.PreSimulation:Connect(function()
         end
 
         local isDriver = car:GetAttribute("DriverUserId") == player.UserId
-        local seat = if isDriver then car:FindFirstChild("DriveSeat") else nil
+        local foundSeat = if isDriver then car:FindFirstChild("DriveSeat") else nil
+        local seat = if foundSeat and foundSeat:IsA("VehicleSeat") then foundSeat else nil
         if seat ~= record.Seat then
             stopSteer(record)
             if seat and seat:IsA("VehicleSeat") then
                 record.Seat = seat
-                local steerEvent = car:WaitForChild("SteerEvent")
                 record.SteerConnection = seat:GetPropertyChangedSignal("SteerFloat"):Connect(function()
-                    steerEvent:FireServer(seat.SteerFloat)
+                    record.SteerEvent:FireServer(seat.SteerFloat)
                 end)
-                steerEvent:FireServer(seat.SteerFloat)
+                record.SteerEvent:FireServer(seat.SteerFloat)
             end
         end
 
