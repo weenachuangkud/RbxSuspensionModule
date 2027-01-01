@@ -15,7 +15,7 @@ local function toLocal(chassis: BasePart, frame: CFrame): CFrame
 	return chassis.CFrame:ToObjectSpace(frame)
 end
 
-local function createAdornment<T>(chassis: BasePart, className: string, name: string, color: Color3): T
+local function createAdornment(chassis: BasePart, className: string, name: string, color: Color3): any
 	local adornment = Instance.new(className) :: any
 	adornment.Name = name
 	adornment.Adornee = chassis
