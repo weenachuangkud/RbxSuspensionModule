@@ -77,7 +77,6 @@ local function createVisual(chassis: BasePart, attachment: Attachment, name: str
 	motor.Part1 = mainPart
 	motor.C0 = attachment.CFrame
 	motor.C1 = CFrame.identity
-	motor.Parent = chassis
 	return clone, mainPart, motor
 end
 
@@ -87,7 +86,9 @@ local function removeVisual(wheel: InternalWheel)
 		wheel.VisualMotor = nil
 	end
 	if wheel.VisualClone then
-		wheel.VisualClone:Destroy()
+		if wheel.VisualClone.Parent then
+			wheel.VisualClone:Destroy()
+		end
 		wheel.VisualClone = nil
 	end
 	wheel.VisualMainPart = nil
@@ -95,7 +96,7 @@ end
 
 local function updateVisual(wheel: InternalWheel, chassis: BasePart, wheelSettings: Types.Settings, result: RaycastResult?, steerValue: number, deltaTime: number)
 	local motor = wheel.VisualMotor
-	if not motor then return end
+	if not motor or not motor.Parent or not wheel.VisualClone or not wheel.VisualClone.Parent then return end
 	local radius = wheelSettings.WheelRadius
 	local lengthLimit = if wheelSettings.LimitsEnabled then wheelSettings.MaxLength else wheelSettings.FreeLength
 	local hitDistance = if result then result.Distance else radius + lengthLimit
@@ -252,7 +253,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 		for _, wheel in vehicle.Wheels do
 			clearParkedHold(wheel)
 			clearDebug(wheel)
-			if wheel.Attachment.Parent and wheel.VisualMotor then
+			if wheel.Attachment.Parent and wheel.VisualMotor and wheel.VisualClone and wheel.VisualClone.Parent then
 				local wheelSettings = getWheelSettings(settings, wheel.Override)
 				local steerValue = if wheel.Override.Steer ~= nil then wheel.Override.Steer else vehicle.Steer
 				local result = getVisualCastResult(wheel, chassis, wheelSettings, params, steerValue)
