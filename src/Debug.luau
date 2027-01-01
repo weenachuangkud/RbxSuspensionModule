@@ -163,12 +163,11 @@ function Debug.update(
 		wireframe.Color3 = Color3.fromRGB(255, 220, 40)
 		local minPosition = origin + down * minLength
 		local maxPosition = origin + down * maxLength
-		addLimitCylinder(handles, chassis, minPosition, up)
-		addLimitCylinder(handles, chassis, maxPosition, up)
+		addLimitCylinder(limitsWireframe, chassis, minPosition, up)
+		addLimitCylinder(limitsWireframe, chassis, maxPosition, up)
 		wireframe:AddLine(toLocal(chassis, minPosition), toLocal(chassis, maxPosition))
 
-		wireframe.Color3 = Color3.new(1, 1, 1)
-		addCross(handles, chassis, origin + down * currentLength)
+ 		addCross(crossWireframe, chassis, origin + down * currentLength)
 	end
 end
 
