@@ -5,6 +5,7 @@ local Spring = require(script.Parent.Spring)
 local Tire = require(script.Parent.Tire)
 local Debug = require(script.Parent.Debug)
 local SettingsModule = require(script.Parent.Settings)
+local Motor6DCache = require(script.Parent.Motor6DCache)
 local Types = require(script.Parent.Types)
 
 type InternalVehicle = Types.InternalVehicle
@@ -21,6 +22,120 @@ local function getWheelSettings(settings: Types.Settings, override: Types.WheelO
 		(merged :: any)[key] = value
 	end
 	return merged
+end
+
+local function getVisualMainPart(wheel: Types.WheelModel): BasePart
+	if wheel:IsA("BasePart") then return wheel end
+	assert(wheel.PrimaryPart ~= nil, "Wheel Model must have a PrimaryPart")
+	return wheel.PrimaryPart
+end
+
+local function validateVisualSource(wheel: Types.WheelModel?)
+	if wheel == nil then return end
+	assert(typeof(wheel) == "Instance" and (wheel:IsA("BasePart") or wheel:IsA("Model")), "Wheel must be a BasePart or Model")
+	assert(wheel.Archivable, "Wheel must be Archivable")
+	getVisualMainPart(wheel)
+	for _, descendant in wheel:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			assert(descendant.Archivable, "every BasePart inside Wheel must be Archivable")
+		end
+	end
+end
+
+local function createVisual(chassis: BasePart, attachment: Attachment, name: string, source: Types.WheelModel, offset: CFrame): (Types.WheelModel, BasePart, Motor6D)
+	local clone = source:Clone() :: Types.WheelModel
+	local mainPart = getVisualMainPart(clone)
+	for _, descendant in clone:GetDescendants() do
+		if descendant:IsA("JointInstance") or descendant:IsA("WeldConstraint") then
+			descendant:Destroy()
+		end
+	end
+	local parts: { BasePart } = {}
+	if clone:IsA("BasePart") then table.insert(parts, clone) end
+	for _, descendant in clone:GetDescendants() do
+		if descendant:IsA("BasePart") then table.insert(parts, descendant) end
+	end
+	for _, part in parts do
+		part.Anchored = false
+		part.Massless = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		if part ~= mainPart then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = mainPart
+			weld.Part1 = part
+			weld.Parent = mainPart
+		end
+	end
+
+	local folder = Motor6DCache.GetWheelFolder()
+	clone.Name = name
+	clone.Parent = folder
+	local motor = Motor6DCache.Get()
+	motor.Name = "WheelVisualMotor_" .. name
+	motor.Part0 = chassis
+	motor.Part1 = mainPart
+	motor.C0 = attachment.CFrame
+	motor.C1 = CFrame.identity
+	motor.Parent = chassis
+	return clone, mainPart, motor
+end
+
+local function removeVisual(wheel: InternalWheel)
+	if wheel.VisualMotor then
+		Motor6DCache.Return(wheel.VisualMotor)
+		wheel.VisualMotor = nil
+	end
+	if wheel.VisualClone then
+		wheel.VisualClone:Destroy()
+		wheel.VisualClone = nil
+	end
+	wheel.VisualMainPart = nil
+end
+
+local function updateVisual(wheel: InternalWheel, chassis: BasePart, wheelSettings: Types.Settings, result: RaycastResult?, steerValue: number, deltaTime: number)
+	local motor = wheel.VisualMotor
+	if not motor then return end
+	local radius = wheelSettings.WheelRadius
+	local lengthLimit = if wheelSettings.LimitsEnabled then wheelSettings.MaxLength else wheelSettings.FreeLength
+	local hitDistance = if result then result.Distance else radius + lengthLimit
+	local targetLength = math.clamp(hitDistance - radius, 0, lengthLimit)
+	wheel.VisualLength += (targetLength - wheel.VisualLength) * (1 - math.exp(-18 * deltaTime))
+
+	local steerAngle = if wheelSettings.Steered then -steerValue * math.rad(wheelSettings.MaxSteerAngle) else 0
+	local up = chassis.CFrame.UpVector
+	local forward = CFrame.fromAxisAngle(up, steerAngle):VectorToWorldSpace(chassis.CFrame.LookVector)
+	local groundSpeed = chassis:GetVelocityAtPosition(wheel.Attachment.WorldPosition):Dot(forward)
+	wheel.VisualSpin += -groundSpeed / radius * deltaTime
+
+	motor.Transform = CFrame.new(0, -wheel.VisualLength, 0)
+		* CFrame.Angles(0, steerAngle, 0)
+		* CFrame.Angles(wheel.VisualSpin, 0, 0)
+		* (wheelSettings.VisualWheelOffset or CFrame.identity)
+end
+
+local function getVisualCastResult(wheel: InternalWheel, chassis: BasePart, wheelSettings: Types.Settings, params: RaycastParams): RaycastResult?
+	local origin = wheel.Attachment.WorldPosition
+	local up = chassis.CFrame.UpVector
+	local down = -up
+	local radius = wheelSettings.WheelRadius
+	local lengthLimit = if wheelSettings.LimitsEnabled then wheelSettings.MaxLength else wheelSettings.FreeLength
+	local rayLength = radius + lengthLimit
+	if wheelSettings.CastType == "Sphere" then
+		local castRadius = wheelSettings.CastRadius or radius
+		return workspace:Spherecast(origin + up * castRadius, castRadius, down * rayLength, params)
+	elseif wheelSettings.CastType == "Shape" then
+		local source = wheelSettings.CastShape :: BasePart
+		local steerValue = if wheel.Override.Steer ~= nil then wheel.Override.Steer else 0
+		local steerAngle = if wheelSettings.Steered then -steerValue * math.rad(wheelSettings.MaxSteerAngle) else 0
+		local frame = getShapeFrame(origin, chassis, steerAngle)
+		local extent = getShapeExtent(source, frame, up)
+		local castShape = getCastShape(wheel, source)
+		castShape.CFrame = frame + up * extent
+		return workspace:Shapecast(castShape, down * rayLength, getRaycastParams(chassis, source))
+	end
+	return workspace:Raycast(origin, down * rayLength, params)
 end
 
 local function getRaycastParams(chassis: BasePart, extraExcluded: Instance?): RaycastParams
