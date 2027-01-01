@@ -259,7 +259,8 @@ local function addCar(car)
             task.wait()
         end
         if not car.Parent or vehicles[car] then pending[car] = nil return end
-        local steerEvent = car:WaitForChild("SteerEvent")
+        local steerEvent = car:WaitForChild("SteerEvent", 10)
+        if not steerEvent or not steerEvent:IsA("RemoteEvent") then pending[car] = nil return end
         vehicles[car] = { Vehicle = Suspension.new(settings, car, wheels), Seat = nil, SteerConnection = nil, SteerEvent = steerEvent }
         pending[car] = nil
     end)
@@ -285,6 +286,7 @@ RunService.PreSimulation:Connect(function()
         local isDriver = car:GetAttribute("DriverUserId") == player.UserId
         local foundSeat = if isDriver then car:FindFirstChild("DriveSeat") else nil
         local seat = if foundSeat and foundSeat:IsA("VehicleSeat") then foundSeat else nil
+        local isDriving = isDriver and seat ~= nil
         if seat ~= record.Seat then
             stopSteer(record)
             if seat and seat:IsA("VehicleSeat") then
@@ -298,8 +300,8 @@ RunService.PreSimulation:Connect(function()
 
         Suspension.UpdateData({
             ID = record.Vehicle.ID,
-            IsActive = isDriver,
-            Throttle = if isDriver and seat then seat.ThrottleFloat else 0,
+            IsActive = isDriving,
+            Throttle = if isDriving and seat then seat.ThrottleFloat else 0,
             Steer = car:GetAttribute("Steer") or 0,
             Brake = 0,
         })
@@ -334,7 +336,9 @@ All of these can also be changed per wheel, except `Debug`.
 | `MinLength` | 0.5 | Shortest spring length (soft limit) |
 | `MaxLength` | 3 | How far down the wheel can reach |
 | `MaxForce` | no limit | Strongest push from the spring |
-| `WheelRadius` | 1 | Wheel size |\n| `Wheel` | nil | A BasePart or Model cloned for each wheel on clients |\n| `VisualWheelOffset` | identity | Extra visual-only CFrame offset |
+| `WheelRadius` | 1 | Wheel size |
+| `Wheel` | nil | A BasePart or Model cloned for each wheel on clients |
+| `VisualWheelOffset` | identity | Extra visual-only CFrame offset |
 | `CastType` | `"Ray"` | Cast method: `"Ray"`, `"Sphere"` or `"Shape"` |
 | `CastRadius` | `WheelRadius` | Sphere radius; must be positive and no larger than `WheelRadius` |
 | `CastShape` | `nil` | A `BasePart` used when `CastType` is `"Shape"` |
