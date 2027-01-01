@@ -53,6 +53,7 @@ export type Settings = {
 	MaxSteerAngle: number,
 	MaxSpeed: number,
 	Debug: boolean,
+	DebugForceScale: number,
 	Wheel: WheelModel?,
 	ShowWheel: boolean,
 	VisualWheelOffset: CFrame?,
@@ -94,10 +95,7 @@ export type WheelState = {
 }
 
 export type DebugHandles = {
-	Ray: LineHandleAdornment,
-	Sphere: SphereHandleAdornment?,
-	Shape: BasePart?,
-	ShapeSource: BasePart?,
+	Wireframe: WireframeHandleAdornment,
 }
 
 export type InternalWheel = {
