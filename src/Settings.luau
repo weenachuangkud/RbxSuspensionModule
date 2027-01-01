@@ -96,7 +96,7 @@ function Settings.validate(settings: Types.Settings)
 	assert(settings.CastShape == nil or (typeof(settings.CastShape) == "Instance" and settings.CastShape:IsA("BasePart") and settings.CastShape.Archivable), "CastShape must be an Archivable BasePart")
 	assert(settings.Wheel == nil or (typeof(settings.Wheel) == "Instance" and (settings.Wheel:IsA("BasePart") or settings.Wheel:IsA("Model")) and settings.Wheel.Archivable), "Wheel must be an Archivable BasePart or Model")
 	if settings.Wheel and settings.Wheel:IsA("Model") then assert(settings.Wheel.PrimaryPart ~= nil, "Wheel Model must have a PrimaryPart") end
-	assert(typeof(settings.VisualWheelOffset) == "CFrame", "VisualWheelOffset must be a CFrame")
+	assert(settings.VisualWheelOffset == nil or typeof(settings.VisualWheelOffset) == "CFrame", "VisualWheelOffset must be a CFrame")
 	assert(settings.CastType ~= "Shape" or settings.CastShape ~= nil, "CastShape is required when CastType is Shape")
 	assert(type(settings.LimitsEnabled) == "boolean", "LimitsEnabled must be a boolean")
 	assert(type(settings.Debug) == "boolean", "Debug must be a boolean")
