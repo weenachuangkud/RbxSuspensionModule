@@ -345,6 +345,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 		local throttle = if wheelThrottle ~= nil then wheelThrottle else vehicle.Throttle
 		local brake = if wheelBrake ~= nil then wheelBrake else vehicle.Brake
 		local load = 0
+		local bumpForce = 0
 		local tireForce = Vector3.zero
 		if grounded then
 			load = Spring.solve(currentLength, verticalSpeed, {
@@ -356,7 +357,8 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 
 			if wheelSettings.LimitsEnabled and currentLength < wheelSettings.MinLength then
 				local compressionSpeed = math.max(-verticalSpeed, 0)
-				load += compressionSpeed * massPerWheel / math.max(deltaTime, 1 / 240)
+				bumpForce = compressionSpeed * massPerWheel * 0.2 / math.max(deltaTime, 1 / 240)
+				bumpForce = math.min(bumpForce, massPerWheel * workspace.Gravity * 4)
 			end
 
 			local hitResult = result :: RaycastResult
@@ -439,7 +441,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			Normal = normal,
 			Material = material,
 		}
-		wheel.Force.Force = if grounded then normal * load + tireForce else Vector3.zero
+		wheel.Force.Force = if grounded then normal * (load + bumpForce) + tireForce else Vector3.zero
 
 		if vehicle.DebugEnabled then
 			local handles = getDebugHandles(vehicle, wheel)
