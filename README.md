@@ -285,7 +285,7 @@ Press Play and sit on the seat. Use W/S to drive and brake, A/D to steer, and Sp
 
 ## Wheel visuals
 
-Wheel visuals are client-side only. Create the Motor6Ds on the server (or in Studio), so every client receives the same joints. The example below uses the `Car` part layout from the drivable car example. Add four wheel parts named `WheelFL`, `WheelFR`, `WheelRL` and `WheelRR` as children of `Car`.
+Wheel visuals are client-side only. Create the Motor6Ds on the server (or in Studio), so every client receives the same joints. This example uses the `Car` part layout from the drivable car example. Add four wheel parts named `WheelFL`, `WheelFR`, `WheelRL` and `WheelRR` as children of `Car`.
 
 Each wheel part must:
 
@@ -325,52 +325,61 @@ The wheel attachments (`FL`, `FR`, `RL`, `RR`) stay on the `Car` chassis. Each M
 
 ### CarVisuals: animate every car on every client
 
-Put this in a `LocalScript` under `StarterPlayerScripts`. It finds existing cars and starts visuals for cars added later. It does not require the local player to be the driver.
+Put this in a `LocalScript` under `StarterPlayerScripts`. It finds existing cars and starts visuals for cars added later. Every client runs this for every car; it does not require the local player to be the driver.
 
 ```lua
-local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Suspension = require(game:GetService("ReplicatedStorage").Suspension)
+local Suspension = require(ReplicatedStorage:WaitForChild("Suspension"))
+local getConfig = require(ReplicatedStorage:WaitForChild("CarConfig"))
 
 local controllers = {}
+local pending = {}
 
 local function addCar(car)
-    if not car:IsA("BasePart") or car.Name ~= "Car" or controllers[car] then
+    if not car:IsA("BasePart") or car.Name ~= "Car" or controllers[car] or pending[car] then
         return
     end
+    pending[car] = true
 
-    local attachments = {}
     local wheelConfigs = {}
+    local settings = getConfig(car)
+    local overrides = settings.WheelOverrides
 
     for _, name in { "FL", "FR", "RL", "RR" } do
-        local attachment = car:FindFirstChild(name)
-        local motor = car:FindFirstChild("Wheel" .. name)
+        local attachment = car:WaitForChild(name, 10)
+        local motor = car:WaitForChild("Wheel" .. name, 10)
         if not (attachment and attachment:IsA("Attachment") and motor and motor:IsA("Motor6D")) then
-            return -- server-created motors may not have replicated yet
+            pending[car] = nil
+            return
         end
 
-        attachments[name] = attachment
+        local override = overrides[name] or {}
         table.insert(wheelConfigs, {
             Attachment = attachment,
             Motor = motor,
-            Radius = 1, -- match settings.WheelRadius
-            MaxLength = 3, -- match settings.MaxLength
-            Steered = name == "FL" or name == "FR",
-            MaxSteerAngle = 30, -- match the wheel's suspension override, if changed
+            Radius = override.WheelRadius or settings.WheelRadius,
+            MaxLength = override.MaxLength or settings.MaxLength,
+            Steered = override.Steered == true,
+            MaxSteerAngle = override.MaxSteerAngle or settings.MaxSteerAngle,
         })
     end
 
-    local visual = Suspension.WheelVisuals.new(car, wheelConfigs)
-    controllers[car] = visual
+    if car.Parent then
+        controllers[car] = Suspension.WheelVisuals.new(car, wheelConfigs)
+    end
+    pending[car] = nil
 end
 
-for _, instance in Workspace:GetChildren() do
-    addCar(instance)
+for _, car in Workspace:GetChildren() do
+    task.spawn(addCar, car)
 end
 
-Workspace.ChildAdded:Connect(addCar)
+Workspace.ChildAdded:Connect(function(car)
+    task.spawn(addCar, car)
+end)
 
 RunService.PreSimulation:Connect(function()
     for car, visual in controllers do
@@ -378,16 +387,16 @@ RunService.PreSimulation:Connect(function()
             visual:Destroy()
             controllers[car] = nil
         else
-            -- The server should replicate the current driver steer value as this attribute.
+            -- The server replicates the current driver's steer value in this attribute.
             visual:SetSteer(car:GetAttribute("Steer") or 0)
         end
     end
 end)
 ```
 
-Change `Radius` and `MaxLength` in each wheel config to match that car's suspension settings (`WheelRadius` and `MaxLength`). If you use per-wheel overrides, pass the effective values for each wheel instead.
+The client reads `CarConfig` so each wheel's `Radius` and `MaxLength` match its effective suspension settings, including per-wheel overrides. If you change the suspension settings, keep the visual setup using the same configuration.
 
-The steering value used by the driver's client is not automatically available to other clients. To animate steering correctly for everyone, send the driver's steer input to the server, validate it there, and replicate it (for example, with the `Steer` attribute read above). The server should clear or reset that value when the car has no driver.
+The driver's steer input is not automatically available to other clients. To animate steering correctly for everyone, send the driver's steer input to the server, validate that the sender is the current driver, and replicate the accepted value (for example, with the `Steer` attribute read above). The server should reset the attribute when the car has no driver.
 
 The module only changes `Motor.Transform`; it does not apply forces or change suspension physics. Call `visual:Destroy()` when removing a car's visual controller.
 
