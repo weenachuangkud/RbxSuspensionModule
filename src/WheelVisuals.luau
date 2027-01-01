@@ -100,6 +100,11 @@ local function validate(chassis: BasePart, settings: Types.Settings, wheels: { V
 		assert(not seenWheels[wheel], "the same Wheel cannot be used more than once")
 		seenWheels[wheel] = true
 		getMainPart(wheel)
+		for _, descendant in wheel:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				assert(descendant.Archivable, "every BasePart inside a Wheel Model must be Archivable")
+			end
+		end
 
 		assert(config.Name == nil or (type(config.Name) == "string" and config.Name ~= ""), "wheel Name must be a non-empty string")
 		assert(config.VisualWheelOffset == nil or typeof(config.VisualWheelOffset) == "CFrame", "VisualWheelOffset must be a CFrame")
