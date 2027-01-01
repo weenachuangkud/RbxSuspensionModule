@@ -170,7 +170,12 @@ return function(car)
         RR = { Driven = true, Wheel = wheelTemplates.WheelRR },
     }
 
-    local wheels = { car.FL, car.FR, car.RL, car.RR }
+    local wheels = {
+        car:WaitForChild("FL"),
+        car:WaitForChild("FR"),
+        car:WaitForChild("RL"),
+        car:WaitForChild("RR"),
+    }
     return settings, wheels
 end
 ```
@@ -289,7 +294,7 @@ RunService.PreSimulation:Connect(function()
         local isDriving = isDriver and seat ~= nil
         if seat ~= record.Seat then
             stopSteer(record)
-            if seat and seat:IsA("VehicleSeat") then
+            if seat then
                 record.Seat = seat
                 record.SteerConnection = seat:GetPropertyChangedSignal("SteerFloat"):Connect(function()
                     record.SteerEvent:FireServer(seat.SteerFloat)
@@ -298,12 +303,26 @@ RunService.PreSimulation:Connect(function()
             end
         end
 
+        local throttle = if isDriving and seat then seat.ThrottleFloat else 0
+        local brake = 0
+        local steer = car:GetAttribute("Steer") or 0
+        if isDriving and seat then
+            local speed = car.AssemblyLinearVelocity:Dot(car.CFrame.LookVector)
+            if throttle * speed < 0 and math.abs(speed) > 2 then
+                throttle = 0
+                brake = 1
+            elseif throttle == 0 then
+                brake = if math.abs(speed) < 8 then 1 else 0.35
+            end
+            steer = seat.SteerFloat
+        end
+
         Suspension.UpdateData({
             ID = record.Vehicle.ID,
             IsActive = isDriving,
-            Throttle = if isDriving and seat then seat.ThrottleFloat else 0,
-            Steer = car:GetAttribute("Steer") or 0,
-            Brake = 0,
+            Throttle = throttle,
+            Steer = steer,
+            Brake = brake,
         })
     end
 end)
