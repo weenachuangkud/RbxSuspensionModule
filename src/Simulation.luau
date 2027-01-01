@@ -473,10 +473,9 @@ end
 function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: { Types.WheelInput }): Types.VehicleData
 	assert(typeof(chassis) == "Instance" and chassis:IsA("BasePart"), "chassis must be a BasePart")
 	assert(type(wheels) == "table" and #wheels > 0, "at least one wheel Attachment is required")
-	SettingsModule.validate(settings)
 
 	local isClient = RunService:IsClient()
-	local preparedWheels: { { Attachment: Attachment, Name: string, Override: Types.WheelOverride, VisualSource: Types.WheelModel?, VisualOffset: CFrame } } = {}
+	local preparedWheels: { { Attachment: Attachment, Name: string, Override: Types.WheelOverride, VisualSource: Types.WheelModel? } } = {}
 	local seenAttachments: { [Attachment]: boolean } = {}
 	for _, wheelInput in wheels do
 		local attachment: Attachment
@@ -507,7 +506,6 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 			Name = wheelName,
 			Override = table.clone(override),
 			VisualSource = visualSource,
-			VisualOffset = override.VisualWheelOffset or settings.VisualWheelOffset,
 		})
 	end
 
@@ -562,6 +560,7 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 		force.RelativeTo = Enum.ActuatorRelativeTo.World
 		force.ApplyAtCenterOfMass = false
 		local visual = if isClient then stagedVisuals[index] else nil
+		local effectiveWheelSettings = getWheelSettings(settings, preparedWheel.Override)
 		table.insert(vehicle.Wheels, {
 			Attachment = attachment,
 			Force = force,
@@ -574,7 +573,7 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 			VisualClone = if visual then visual.Clone else nil,
 			VisualMainPart = if visual then visual.MainPart else nil,
 			VisualMotor = if visual then visual.Motor else nil,
-			VisualLength = if (preparedWheel.Override.LimitsEnabled ~= nil and preparedWheel.Override.LimitsEnabled or settings.LimitsEnabled) then (preparedWheel.Override.MaxLength or settings.MaxLength) else (preparedWheel.Override.FreeLength or settings.FreeLength),
+			VisualLength = if effectiveWheelSettings.LimitsEnabled then effectiveWheelSettings.MaxLength else effectiveWheelSettings.FreeLength,
 			VisualSpin = 0,
 			ParkedHoldPart = nil,
 			ParkedHoldLocalPoint = nil,
@@ -687,7 +686,7 @@ function Simulation.update(update: Types.UpdateData)
 			for _, staged in stagedOverrides do
 				local oldSource = staged.Wheel.Override.Wheel or vehicle.Settings.Wheel
 				if oldSource ~= staged.VisualSource then
-					local replacement = { Clone = nil, MainPart = nil, Motor = nil }
+					local replacement: { Clone: Types.WheelModel?, MainPart: BasePart?, Motor: Motor6D? } = { Clone = nil, MainPart = nil, Motor = nil }
 					if staged.VisualSource then
 						local clone, mainPart, motor = createVisual(vehicle.Handle.Chassis, staged.Wheel.Attachment, staged.Wheel.Name, staged.VisualSource)
 						replacement.Clone = clone
