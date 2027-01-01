@@ -154,11 +154,10 @@ local function prepareClone(wheel: WheelModel): (WheelModel, BasePart)
 	local parts: { BasePart } = {}
 	if clone:IsA("BasePart") then
 		table.insert(parts, clone)
-	else
-		for _, descendant in clone:GetDescendants() do
-			if descendant:IsA("BasePart") then
-				table.insert(parts, descendant)
-			end
+	end
+	for _, descendant in clone:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			table.insert(parts, descendant)
 		end
 	end
 
