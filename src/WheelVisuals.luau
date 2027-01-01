@@ -39,6 +39,7 @@ type Controller = {
 	Steer: number,
 	StepConnection: RBXScriptConnection?,
 	AncestryConnection: RBXScriptConnection?,
+	DestroyingConnection: RBXScriptConnection?,
 	Destroyed: boolean,
 	SetSteer: (self: Controller, value: number) -> (),
 	Destroy: (self: Controller) -> (),
@@ -47,16 +48,16 @@ type Controller = {
 local WheelVisuals = {}
 WheelVisuals.__index = WheelVisuals
 
-local sharedMotorCache = nil
+local sharedMotorCache: any = nil
 
-local function getMotorCache()
+local function getMotorCache(): any
 	if not sharedMotorCache then
 		sharedMotorCache = Motor6DCache.new()
 	end
 	return sharedMotorCache
 end
 
-local function getEffective<T>(override: { [string]: any }, settings: { [string]: any }, key: string): T
+local function getEffective<T>(override: any, settings: any, key: string): T
 	local value = override[key]
 	if value == nil then
 		value = settings[key]
@@ -232,13 +233,17 @@ function WheelVisuals.new(chassis: BasePart, settings: Types.Settings, wheels: {
 	local prepared = validate(chassis, settings, wheels)
 	local cache = getMotorCache()
 	local created: { WheelState } = {}
+	local stagedClones: { WheelModel } = {}
+	local stagedMotors: { Motor6D } = {}
 
 	local success, result = pcall(function()
 		for _, config in prepared do
 			local clone, mainPart = prepareClone(config.Wheel)
+			table.insert(stagedClones, clone)
 			clone.Parent = chassis
 
 			local motor = cache:Get()
+			table.insert(stagedMotors, motor)
 			motor.Name = "WheelVisualMotor_" .. config.Name
 			motor.Part0 = chassis
 			motor.Part1 = mainPart
@@ -261,9 +266,11 @@ function WheelVisuals.new(chassis: BasePart, settings: Types.Settings, wheels: {
 	end)
 
 	if not success then
-		for _, wheel in created do
-			cache:Return(wheel.Motor)
-			wheel.Clone:Destroy()
+		for _, motor in stagedMotors do
+			cache:Return(motor)
+		end
+		for _, clone in stagedClones do
+			clone:Destroy()
 		end
 		error(result, 0)
 	end
@@ -274,6 +281,7 @@ function WheelVisuals.new(chassis: BasePart, settings: Types.Settings, wheels: {
 		Steer = 0,
 		StepConnection = nil,
 		AncestryConnection = nil,
+		DestroyingConnection = nil,
 		Destroyed = false,
 	}, WheelVisuals) :: Controller
 
@@ -284,6 +292,9 @@ function WheelVisuals.new(chassis: BasePart, settings: Types.Settings, wheels: {
 		if parent == nil then
 			self:Destroy()
 		end
+	end)
+	self.DestroyingConnection = chassis.Destroying:Connect(function()
+		self:Destroy()
 	end)
 
 	return self
@@ -307,6 +318,10 @@ function WheelVisuals.Destroy(self: Controller)
 	if self.AncestryConnection then
 		self.AncestryConnection:Disconnect()
 		self.AncestryConnection = nil
+	end
+	if self.DestroyingConnection then
+		self.DestroyingConnection:Disconnect()
+		self.DestroyingConnection = nil
 	end
 
 	local cache = getMotorCache()
