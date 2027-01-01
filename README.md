@@ -319,7 +319,22 @@ end)
 
 The server creates `SteerEvent` before clients use it. It accepts steering only from the current driver and rejects non-numbers, NaN and values outside -1 to 1. When the seat becomes empty, the server resets `Steer` to 0.
 
-On clients, each wheel model is cloned. The original is never changed. The clone's parts become unanchored, massless and non-collidable, non-queryable and non-touchable. Old joints are removed, the other parts are welded to the main part, and a Motor6D joins the main part to the chassis. Models need a PrimaryPart. The module does not resize parts.
+On clients, each wheel model is cloned. The original is never changed. The clone's parts become unanchored, massless and non-collidable, non-queryable and non-touchable. Old joints are removed, the other parts are welded to the main part, and a Motor6D joins the main part to the chassis. Models need a PrimaryPart. The module does not resize parts. Keep each wheel model’s local X axis along its axle because the module spins the wheel around X.
+
+To change a wheel model while the vehicle is running, update its `Wheel` override. The old clone and Motor6D are removed and replaced only when the model reference changes:
+
+```lua
+Suspension.UpdateData({
+    ID = vehicle.ID,
+    WheelOverrides = { FL = { Wheel = wheelTemplates.NewWheelFL } },
+})
+
+-- Remove the override and use settings.Wheel again:
+Suspension.UpdateData({
+    ID = vehicle.ID,
+    ClearOverrides = { FL = { "Wheel" } },
+})
+```
 
 Wheel visuals keep animating while `IsActive = false`; that client performs casts for visuals but applies no suspension forces. `Steer` can still be updated with `UpdateData` while inactive.
 
