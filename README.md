@@ -235,7 +235,7 @@ car.Destroying:Connect(function() Suspension.Destroy(vehicle) end)
 
 ### CarClient
 
-Put this LocalScript under StarterPlayerScripts. It creates every car once, including cars added later. It switches `IsActive` when the local player becomes or stops being the driver. Steering comes from the server-validated `Steer` attribute, so every client sees the same wheel angle.
+Put this LocalScript under StarterPlayerScripts. It creates every car once, including cars added later. It switches `IsActive` when the local player becomes or stops being the driver. The driver uses `seat.SteerFloat` directly; other clients use the server-validated `Steer` attribute.
 
 ```lua
 local Players = game:GetService("Players")
