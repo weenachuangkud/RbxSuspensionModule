@@ -94,12 +94,11 @@ local function removeVisual(wheel: InternalWheel)
 	wheel.VisualMainPart = nil
 end
 
-local function updateVisual(wheel: InternalWheel, chassis: BasePart, wheelSettings: Types.Settings, result: RaycastResult?, steerValue: number, deltaTime: number)
+local function updateVisual(wheel: InternalWheel, chassis: BasePart, wheelSettings: Types.Settings, hitDistance: number, steerValue: number, deltaTime: number)
 	local motor = wheel.VisualMotor
 	if not motor or not motor.Parent or not wheel.VisualClone or not wheel.VisualClone.Parent then return end
 	local radius = wheelSettings.WheelRadius
 	local lengthLimit = if wheelSettings.LimitsEnabled then wheelSettings.MaxLength else wheelSettings.FreeLength
-	local hitDistance = if result then result.Distance else radius + lengthLimit
 	local targetLength = math.clamp(hitDistance - radius, 0, lengthLimit)
 	wheel.VisualLength += (targetLength - wheel.VisualLength) * (1 - math.exp(-18 * deltaTime))
 
@@ -192,26 +191,30 @@ local function getCastShape(wheel: InternalWheel, source: BasePart): BasePart
 	return clone
 end
 
-local function getVisualCastResult(wheel: InternalWheel, chassis: BasePart, wheelSettings: Types.Settings, params: RaycastParams, steerValue: number): RaycastResult?
+local function getVisualCastResult(wheel: InternalWheel, chassis: BasePart, wheelSettings: Types.Settings, params: RaycastParams, steerValue: number): (RaycastResult?, number)
 	local origin = wheel.Attachment.WorldPosition
 	local up = chassis.CFrame.UpVector
 	local down = -up
 	local radius = wheelSettings.WheelRadius
+	local castLift = radius
 	local lengthLimit = if wheelSettings.LimitsEnabled then wheelSettings.MaxLength else wheelSettings.FreeLength
 	local rayLength = radius + lengthLimit
+	local result: RaycastResult?
 	if wheelSettings.CastType == "Sphere" then
 		local castRadius = wheelSettings.CastRadius or radius
-		return workspace:Spherecast(origin + up * castRadius, castRadius, down * rayLength, params)
+		result = workspace:Spherecast(origin + up * (castRadius + castLift), castRadius, down * (rayLength + castLift), params)
 	elseif wheelSettings.CastType == "Shape" then
 		local source = wheelSettings.CastShape :: BasePart
 		local steerAngle = if wheel.Override.Steered == true then -steerValue * math.rad(wheelSettings.MaxSteerAngle) else 0
 		local frame = getShapeFrame(origin, chassis, steerAngle)
 		local extent = getShapeExtent(source, frame, up)
 		local castShape = getCastShape(wheel, source)
-		castShape.CFrame = frame + up * extent
-		return workspace:Shapecast(castShape, down * rayLength, getRaycastParams(chassis, source))
+		castShape.CFrame = frame + up * (extent + castLift)
+		result = workspace:Shapecast(castShape, down * (rayLength + castLift), getRaycastParams(chassis, source))
+	else
+		result = workspace:Raycast(origin + up * castLift, down * (rayLength + castLift), params)
 	end
-	return workspace:Raycast(origin, down * rayLength, params)
+	return result, if result then result.Distance - castLift else rayLength
 end
 
 local function getParkedHoldForce(
@@ -265,8 +268,8 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			if wheel.Attachment.Parent and wheel.VisualMotor and wheel.VisualClone and wheel.VisualClone.Parent then
 				local wheelSettings = getWheelSettings(settings, wheel.Override)
 				local steerValue = if wheel.Override.Steer ~= nil then wheel.Override.Steer else vehicle.Steer
-				local result = getVisualCastResult(wheel, chassis, wheelSettings, params, steerValue)
-				updateVisual(wheel, chassis, wheelSettings, result, steerValue, deltaTime)
+				local _, hitDistance = getVisualCastResult(wheel, chassis, wheelSettings, params, steerValue)
+				updateVisual(wheel, chassis, wheelSettings, hitDistance, steerValue, deltaTime)
 			end
 		end
 		if not vehicle.ForcesCleared then
@@ -300,26 +303,27 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 		local castRadius = wheelSettings.CastRadius or wheelSettings.WheelRadius
 		local steerValue = if wheel.Override.Steer ~= nil then wheel.Override.Steer else vehicle.Steer
 		local steerAngle = if wheel.Override.Steered == true then -steerValue * math.rad(wheelSettings.MaxSteerAngle) else 0
-		local castOrigin = origin
+		local castLift = wheelSettings.WheelRadius
+		local castOrigin = origin + up * castLift
 		local shapeFrame: CFrame? = nil
 		local result: RaycastResult?
 		if castType == "Sphere" then
-			castOrigin = origin + up * castRadius
-			result = workspace:Spherecast(castOrigin, castRadius, down * rayLength, params)
+			castOrigin = origin + up * (castRadius + castLift)
+			result = workspace:Spherecast(castOrigin, castRadius, down * (rayLength + castLift), params)
 		elseif castType == "Shape" then
 			local source = wheelSettings.CastShape :: BasePart
 			local frame = getShapeFrame(origin, chassis, steerAngle)
 			local extent = getShapeExtent(source, frame, up)
 			shapeFrame = frame + up * extent
 			local castShape = getCastShape(wheel, source)
-			castShape.CFrame = shapeFrame
-			result = workspace:Shapecast(castShape, down * rayLength, getRaycastParams(chassis, source))
+			castShape.CFrame = shapeFrame + up * castLift
+			result = workspace:Shapecast(castShape, down * (rayLength + castLift), getRaycastParams(chassis, source))
 		else
 			clearCastShape(wheel)
-			result = workspace:Raycast(origin, down * rayLength, params)
+			result = workspace:Raycast(castOrigin, down * (rayLength + castLift), params)
 		end
-		local hitDistance = if result then result.Distance else rayLength
-		updateVisual(wheel, chassis, wheelSettings, result, steerValue, deltaTime)
+		local hitDistance = if result then result.Distance - castLift else rayLength
+		updateVisual(wheel, chassis, wheelSettings, hitDistance, steerValue, deltaTime)
 		local currentLength = hitDistance - wheelSettings.WheelRadius
 		local grounded = result ~= nil
 		if not grounded then
@@ -445,8 +449,8 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 
 		if vehicle.DebugEnabled then
 			local handles = getDebugHandles(vehicle, wheel)
-			local castEnd = castOrigin + down * hitDistance
-			Debug.updateRay(handles, chassis, origin, origin + down * rayLength)
+			local castEnd = origin + down * hitDistance
+			Debug.updateRay(handles, chassis, origin, castEnd)
 			if castType == "Sphere" then
 				Debug.updateSphere(handles, chassis, castEnd, castRadius)
 			elseif castType == "Shape" then
