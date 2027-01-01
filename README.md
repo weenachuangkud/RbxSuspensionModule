@@ -285,50 +285,111 @@ Press Play and sit on the seat. Use W/S to drive and brake, A/D to steer, and Sp
 
 ## Wheel visuals
 
-Run this from a `LocalScript`. Create a Motor6D for each wheel visual part, with its Part0 on the chassis and Part1 on the wheel part:
+Wheel visuals are client-side only. Create the Motor6Ds on the server (or in Studio), so every client receives the same joints. The example below uses the `Car` part layout from the drivable car example. Add four wheel parts named `WheelFL`, `WheelFR`, `WheelRL` and `WheelRR` as children of `Car`.
+
+Each wheel part must:
+
+- Be unanchored and `Massless = true`.
+- Have `CanCollide = false` and `CanQuery = false`.
+- Be oriented so its local X axis points sideways, along the wheel axle.
+
+### CarServer: create the wheel motors
+
+Add this to the existing `CarServer` Script after `car` and `settings` are defined. You can also create these Motor6Ds in Studio with the same properties.
 
 ```lua
-local RunService = game:GetService("RunService")
-local Suspension = require(game:GetService("ReplicatedStorage").Suspension)
+local wheelParts = {
+    FL = car.WheelFL,
+    FR = car.WheelFR,
+    RL = car.WheelRL,
+    RR = car.WheelRR,
+}
 
-local car = workspace.Car
-local chassis = car.Chassis
+for name, wheelPart in wheelParts do
+    wheelPart.Anchored = false
+    wheelPart.Massless = true
+    wheelPart.CanCollide = false
+    wheelPart.CanQuery = false
 
-local function makeWheelMotor(name, attachment, wheelPart)
     local motor = Instance.new("Motor6D")
-    motor.Name = name
-    motor.Part0 = chassis
+    motor.Name = "Wheel" .. name
+    motor.Part0 = car
     motor.Part1 = wheelPart
-    motor.C0 = attachment.CFrame
+    motor.C0 = car[name].CFrame
     motor.C1 = CFrame.identity
-    motor.Parent = chassis
-    return motor
+    motor.Parent = car
 end
-
-local frontLeftMotor = makeWheelMotor("FrontLeftMotor", chassis.FL, car.WheelFL)
-local frontRightMotor = makeWheelMotor("FrontRightMotor", chassis.FR, car.WheelFR)
-local rearLeftMotor = makeWheelMotor("RearLeftMotor", chassis.RL, car.WheelRL)
-local rearRightMotor = makeWheelMotor("RearRightMotor", chassis.RR, car.WheelRR)
-
-local wheelVisuals = Suspension.WheelVisuals.new(chassis, {
-    { Attachment = chassis.FL, Motor = frontLeftMotor, Radius = 1, Steered = true },
-    { Attachment = chassis.FR, Motor = frontRightMotor, Radius = 1, Steered = true },
-    { Attachment = chassis.RL, Motor = rearLeftMotor, Radius = 1 },
-    { Attachment = chassis.RR, Motor = rearRightMotor, Radius = 1 },
-})
-
-local connection = RunService.PreSimulation:Connect(function()
-    wheelVisuals:SetSteer(car.DriveSeat.SteerFloat)
-end)
-
--- When this visual setup is no longer needed:
-connection:Disconnect()
-wheelVisuals:Destroy()
 ```
 
-Each wheel config requires `Attachment`, `Motor` and `Radius`. `Steered` defaults to `false`, `MaxSteerAngle` defaults to `30` degrees, and `MaxLength` defaults to `3` studs. The Motor6D must have `Part0 = chassis`, `Part1 = wheel visual part`, `C0 = attachment.CFrame`, and `C1 = CFrame.identity`.
+The wheel attachments (`FL`, `FR`, `RL`, `RR`) stay on the `Car` chassis. Each Motor6D connects the chassis to its matching wheel part.
 
-The module runs only on the client and changes only `Motor.Transform`. It raycasts down from each attachment, ignores the chassis model and player characters, and smooths the wheel's vertical movement. It does not apply forces or change suspension physics.
+### CarVisuals: animate every car on every client
+
+Put this in a `LocalScript` under `StarterPlayerScripts`. It finds existing cars and starts visuals for cars added later. It does not require the local player to be the driver.
+
+```lua
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Suspension = require(game:GetService("ReplicatedStorage").Suspension)
+
+local controllers = {}
+
+local function addCar(car)
+    if not car:IsA("BasePart") or car.Name ~= "Car" or controllers[car] then
+        return
+    end
+
+    local attachments = {}
+    local wheelConfigs = {}
+
+    for _, name in { "FL", "FR", "RL", "RR" } do
+        local attachment = car:FindFirstChild(name)
+        local motor = car:FindFirstChild("Wheel" .. name)
+        if not (attachment and attachment:IsA("Attachment") and motor and motor:IsA("Motor6D")) then
+            return -- server-created motors may not have replicated yet
+        end
+
+        attachments[name] = attachment
+        table.insert(wheelConfigs, {
+            Attachment = attachment,
+            Motor = motor,
+            Radius = 1, -- match settings.WheelRadius
+            MaxLength = 3, -- match settings.MaxLength
+            Steered = name == "FL" or name == "FR",
+            MaxSteerAngle = 30, -- match the wheel's suspension override, if changed
+        })
+    end
+
+    local visual = Suspension.WheelVisuals.new(car, wheelConfigs)
+    controllers[car] = visual
+end
+
+for _, instance in Workspace:GetChildren() do
+    addCar(instance)
+end
+
+Workspace.ChildAdded:Connect(addCar)
+
+RunService.PreSimulation:Connect(function()
+    for car, visual in controllers do
+        if not car.Parent then
+            visual:Destroy()
+            controllers[car] = nil
+        else
+            -- The server should replicate the current driver steer value as this attribute.
+            visual:SetSteer(car:GetAttribute("Steer") or 0)
+        end
+    end
+end)
+```
+
+Change `Radius` and `MaxLength` in each wheel config to match that car's suspension settings (`WheelRadius` and `MaxLength`). If you use per-wheel overrides, pass the effective values for each wheel instead.
+
+The steering value used by the driver's client is not automatically available to other clients. To animate steering correctly for everyone, send the driver's steer input to the server, validate it there, and replicate it (for example, with the `Steer` attribute read above). The server should clear or reset that value when the car has no driver.
+
+The module only changes `Motor.Transform`; it does not apply forces or change suspension physics. Call `visual:Destroy()` when removing a car's visual controller.
 
 ## Settings
 
