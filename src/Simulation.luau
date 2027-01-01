@@ -42,7 +42,7 @@ local function validateVisualSource(wheel: Types.WheelModel?)
 	end
 end
 
-local function createVisual(chassis: BasePart, attachment: Attachment, name: string, source: Types.WheelModel, offset: CFrame): (Types.WheelModel, BasePart, Motor6D)
+local function createVisual(chassis: BasePart, attachment: Attachment, name: string, source: Types.WheelModel): (Types.WheelModel, BasePart, Motor6D)
 	local clone = source:Clone() :: Types.WheelModel
 	local mainPart = getVisualMainPart(clone)
 	for _, descendant in clone:GetDescendants() do
@@ -69,10 +69,9 @@ local function createVisual(chassis: BasePart, attachment: Attachment, name: str
 		end
 	end
 
-	local folder = Motor6DCache.GetWheelFolder()
-	clone.Name = name
-	clone.Parent = folder
 	local motor = Motor6DCache.Get()
+	clone.Name = name
+	clone.Parent = Motor6DCache.WheelFolder
 	motor.Name = "WheelVisualMotor_" .. name
 	motor.Part0 = chassis
 	motor.Part1 = mainPart
@@ -103,7 +102,7 @@ local function updateVisual(wheel: InternalWheel, chassis: BasePart, wheelSettin
 	local targetLength = math.clamp(hitDistance - radius, 0, lengthLimit)
 	wheel.VisualLength += (targetLength - wheel.VisualLength) * (1 - math.exp(-18 * deltaTime))
 
-	local steerAngle = if wheelSettings.Steered then -steerValue * math.rad(wheelSettings.MaxSteerAngle) else 0
+	local steerAngle = if wheel.Override.Steered == true then -steerValue * math.rad(wheelSettings.MaxSteerAngle) else 0
 	local up = chassis.CFrame.UpVector
 	local forward = CFrame.fromAxisAngle(up, steerAngle):VectorToWorldSpace(chassis.CFrame.LookVector)
 	local groundSpeed = chassis:GetVelocityAtPosition(wheel.Attachment.WorldPosition):Dot(forward)
@@ -195,7 +194,7 @@ local function getVisualCastResult(wheel: InternalWheel, chassis: BasePart, whee
 		return workspace:Spherecast(origin + up * castRadius, castRadius, down * rayLength, params)
 	elseif wheelSettings.CastType == "Shape" then
 		local source = wheelSettings.CastShape :: BasePart
-		local steerAngle = if wheelSettings.Steered then -steerValue * math.rad(wheelSettings.MaxSteerAngle) else 0
+		local steerAngle = if wheel.Override.Steered == true then -steerValue * math.rad(wheelSettings.MaxSteerAngle) else 0
 		local frame = getShapeFrame(origin, chassis, steerAngle)
 		local extent = getShapeExtent(source, frame, up)
 		local castShape = getCastShape(wheel, source)
@@ -518,7 +517,7 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 		if isClient then
 			for _, prepared in preparedWheels do
 				if prepared.VisualSource then
-					local clone, mainPart, motor = createVisual(chassis, prepared.Attachment, prepared.Name, prepared.VisualSource, prepared.VisualOffset)
+					local clone, mainPart, motor = createVisual(chassis, prepared.Attachment, prepared.Name, prepared.VisualSource)
 					table.insert(stagedVisuals, { Clone = clone, MainPart = mainPart, Motor = motor })
 				else
 					table.insert(stagedVisuals, { Clone = nil :: any, MainPart = nil :: any, Motor = nil :: any })
@@ -575,7 +574,7 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 			VisualClone = if visual then visual.Clone else nil,
 			VisualMainPart = if visual then visual.MainPart else nil,
 			VisualMotor = if visual then visual.Motor else nil,
-			VisualLength = settings.FreeLength,
+			VisualLength = if (preparedWheel.Override.LimitsEnabled ~= nil and preparedWheel.Override.LimitsEnabled or settings.LimitsEnabled) then (preparedWheel.Override.MaxLength or settings.MaxLength) else (preparedWheel.Override.FreeLength or settings.FreeLength),
 			VisualSpin = 0,
 			ParkedHoldPart = nil,
 			ParkedHoldLocalPoint = nil,
@@ -690,7 +689,7 @@ function Simulation.update(update: Types.UpdateData)
 				if oldSource ~= staged.VisualSource then
 					local replacement = { Clone = nil, MainPart = nil, Motor = nil }
 					if staged.VisualSource then
-						local clone, mainPart, motor = createVisual(vehicle.Handle.Chassis, staged.Wheel.Attachment, staged.Wheel.Name, staged.VisualSource, staged.Override.VisualWheelOffset or vehicle.Settings.VisualWheelOffset)
+						local clone, mainPart, motor = createVisual(vehicle.Handle.Chassis, staged.Wheel.Attachment, staged.Wheel.Name, staged.VisualSource)
 						replacement.Clone = clone
 						replacement.MainPart = mainPart
 						replacement.Motor = motor
@@ -742,7 +741,8 @@ function Simulation.update(update: Types.UpdateData)
 			staged.Wheel.VisualClone = replacement.Clone
 			staged.Wheel.VisualMainPart = replacement.MainPart
 			staged.Wheel.VisualMotor = replacement.Motor
-			staged.Wheel.VisualLength = staged.Wheel.Override.FreeLength or vehicle.Settings.FreeLength
+			local effectiveSettings = getWheelSettings(vehicle.Settings, staged.Wheel.Override)
+			staged.Wheel.VisualLength = if effectiveSettings.LimitsEnabled then effectiveSettings.MaxLength else effectiveSettings.FreeLength
 			staged.Wheel.VisualSpin = 0
 		end
 	end
