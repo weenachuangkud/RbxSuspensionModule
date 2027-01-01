@@ -28,6 +28,7 @@ local DEFAULTS: Types.Settings = {
 	MaxSteerAngle = 30,
 	MaxSpeed = 80,
 	Debug = false,
+	DebugForceScale = 500,
 	WheelOverrides = {},
 }
 
@@ -102,6 +103,8 @@ function Settings.validate(settings: Types.Settings)
 	assert(settings.CastType ~= "Shape" or settings.CastShape ~= nil, "CastShape is required when CastType is Shape")
 	assert(type(settings.LimitsEnabled) == "boolean", "LimitsEnabled must be a boolean")
 	assert(type(settings.Debug) == "boolean", "Debug must be a boolean")
+	validateNumber("DebugForceScale", settings.DebugForceScale, 0)
+	assert(settings.DebugForceScale > 0, "DebugForceScale must be greater than zero")
 	assert(type(settings.WheelOverrides) == "table", "WheelOverrides must be a table")
 	assert(settings.MinLength <= settings.MaxLength, "MinLength cannot exceed MaxLength")
 
