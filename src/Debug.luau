@@ -52,6 +52,28 @@ local function addCylinder(handles: Handles, chassis: BasePart, startPosition: V
 	end
 end
 
+local function addLimitCylinder(handles: Handles, chassis: BasePart, center: Vector3, up: Vector3)
+	local right = chassis.CFrame.RightVector
+	local forward = chassis.CFrame.LookVector
+	local halfHeight = 0.05
+	local top = center + up * halfHeight
+	local bottom = center - up * halfHeight
+	addCircle(handles, chassis, top, right, forward, 0.25)
+	addCircle(handles, chassis, bottom, right, forward, 0.25)
+	for index = 0, 3 do
+		local angle = index / 4 * math.pi * 2
+		local offset = (right * math.cos(angle) + forward * math.sin(angle)) * 0.25
+		handles.Wireframe:AddLine(toLocal(chassis, top + offset), toLocal(chassis, bottom + offset))
+	end
+end
+
+local function addCross(handles: Handles, chassis: BasePart, center: Vector3)
+	local right = chassis.CFrame.RightVector * 0.25
+	local forward = chassis.CFrame.LookVector * 0.25
+	handles.Wireframe:AddLine(toLocal(chassis, center - right), toLocal(chassis, center + right))
+	handles.Wireframe:AddLine(toLocal(chassis, center - forward), toLocal(chassis, center + forward))
+end
+
 local function addArrow(handles: Handles, chassis: BasePart, origin: Vector3, force: Vector3, scale: number)
 	local magnitude = force.Magnitude
 	if magnitude <= 1e-5 then return end
@@ -100,7 +122,11 @@ function Debug.update(
 	castShape: BasePart?,
 	springForce: Vector3,
 	tireForce: Vector3,
-	forceScale: number
+	forceScale: number,
+	limitsEnabled: boolean,
+	minLength: number,
+	maxLength: number,
+	currentLength: number
 )
 	local wireframe = handles.Wireframe
 	wireframe:Clear()
@@ -132,6 +158,18 @@ function Debug.update(
 	addArrow(handles, chassis, origin, springForce, forceScale)
 	wireframe.Color3 = PINK
 	addArrow(handles, chassis, origin, tireForce, forceScale)
+
+	if limitsEnabled then
+		wireframe.Color3 = Color3.fromRGB(255, 220, 40)
+		local minPosition = origin + down * minLength
+		local maxPosition = origin + down * maxLength
+		addLimitCylinder(handles, chassis, minPosition, up)
+		addLimitCylinder(handles, chassis, maxPosition, up)
+		wireframe:AddLine(toLocal(chassis, minPosition), toLocal(chassis, maxPosition))
+
+		wireframe.Color3 = Color3.new(1, 1, 1)
+		addCross(handles, chassis, origin + down * currentLength)
+	end
 end
 
 function Debug.destroy(handles: Handles)
