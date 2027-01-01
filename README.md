@@ -187,6 +187,26 @@ local getConfig = require(RS:WaitForChild("CarConfig"))
 local car = script.Parent
 local seat = car:WaitForChild("DriveSeat")
 
+-- Create the RemoteEvent before clients try to use it.
+local steerEvent = Instance.new("RemoteEvent")
+steerEvent.Name = "SteerEvent"
+steerEvent.Parent = car
+
+steerEvent.OnServerEvent:Connect(function(player, value)
+    local occupant = seat.Occupant
+    local driver = occupant and Players:GetPlayerFromCharacter(occupant.Parent)
+
+    if player ~= driver then
+        return
+    end
+
+    if typeof(value) ~= "number" or value ~= value or value < -1 or value > 1 then
+        return
+    end
+
+    car:SetAttribute("Steer", value)
+end)
+
 Suspension.Init()
 local settings, wheels = getConfig(car)
 local vehicle = Suspension.new(settings, car, wheels)
@@ -203,6 +223,7 @@ local function updateDriver()
         Steer = 0,
         Brake = 1,
     })
+    car:SetAttribute("Steer", 0)
     car:SetNetworkOwner(player)
 end
 
@@ -224,10 +245,16 @@ local getConfig = require(RS:WaitForChild("CarConfig"))
 
 local humanoid = script.Parent:WaitForChild("Humanoid")
 local vehicle = nil
+local steerConnection = nil
 
 Suspension.Init()
 
 local function stop()
+    if steerConnection then
+        steerConnection:Disconnect()
+        steerConnection = nil
+    end
+
     if vehicle then
         Suspension.Destroy(vehicle)
         vehicle = nil
@@ -255,6 +282,12 @@ local connection = RunService.PreSimulation:Connect(function()
             end
         end
         vehicle = Suspension.new(settings, car, wheels)
+
+        local steerEvent = car:WaitForChild("SteerEvent")
+        steerConnection = seat:GetPropertyChangedSignal("SteerFloat"):Connect(function()
+            steerEvent:FireServer(seat.SteerFloat)
+        end)
+        steerEvent:FireServer(seat.SteerFloat)
     end
 
     local throttle = seat.ThrottleFloat
@@ -361,7 +394,9 @@ local function addCar(car)
             Attachment = attachment,
             Motor = motor,
             Radius = override.WheelRadius or settings.WheelRadius,
-            MaxLength = override.MaxLength or settings.MaxLength,
+            MaxLength = if (override.LimitsEnabled ~= nil and override.LimitsEnabled or override.LimitsEnabled == nil and settings.LimitsEnabled)
+                then (override.MaxLength or settings.MaxLength)
+                else (override.FreeLength or settings.FreeLength),
             Steered = override.Steered == true,
             MaxSteerAngle = override.MaxSteerAngle or settings.MaxSteerAngle,
         })
@@ -394,9 +429,9 @@ RunService.PreSimulation:Connect(function()
 end)
 ```
 
-The client reads `CarConfig` so each wheel's `Radius` and `MaxLength` match its effective suspension settings, including per-wheel overrides. If you change the suspension settings, keep the visual setup using the same configuration.
+The client reads `CarConfig` so each wheel's `Radius` and visual travel length match its effective suspension settings, including per-wheel overrides. When the effective `LimitsEnabled` is true, it uses `MaxLength`; otherwise, it uses `FreeLength`. The per-wheel `LimitsEnabled` override takes priority even when it is `false`. If you change the suspension settings, keep the visual setup using the same configuration.
 
-The driver's steer input is not automatically available to other clients. To animate steering correctly for everyone, send the driver's steer input to the server, validate that the sender is the current driver, and replicate the accepted value (for example, with the `Steer` attribute read above). The server should reset the attribute when the car has no driver.
+The existing `CarServer` creates a `SteerEvent` RemoteEvent under the car. The driver's `CarClient` sends `seat.SteerFloat` when it changes. The server accepts the value only from the current driver and only when it is a number in the range -1 to 1 (NaN is rejected), then replicates it through the car's `Steer` attribute. The server resets the attribute to 0 whenever the seat occupant changes, including when the seat becomes empty.
 
 The module only changes `Motor.Transform`; it does not apply forces or change suspension physics. Call `visual:Destroy()` when removing a car's visual controller.
 
