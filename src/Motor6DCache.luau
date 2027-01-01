@@ -24,6 +24,7 @@ local function getFolders(): (Folder, Folder)
 	wheelFolder = Instance.new("Folder")
 	wheelFolder.Name = "Wheels"
 	wheelFolder.Parent = root
+	Motor6DCache.WheelFolder = wheelFolder
 
 	for _ = 1, INITIAL_POOL_SIZE do
 		local motor = Instance.new("Motor6D")
@@ -35,6 +36,7 @@ local function getFolders(): (Folder, Folder)
 end
 
 local Motor6DCache = {}
+Motor6DCache.WheelFolder = nil
 
 function Motor6DCache.Get(): Motor6D
 	local folder = getFolders()
@@ -62,9 +64,5 @@ function Motor6DCache.Return(motor: Motor6D)
 	table.insert(pool, motor)
 end
 
-function Motor6DCache.GetWheelFolder(): Folder
-	local _, folder = getFolders()
-	return folder
-end
 
 return Motor6DCache
