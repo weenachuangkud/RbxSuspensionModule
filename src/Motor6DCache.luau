@@ -2,51 +2,69 @@
 
 local INITIAL_POOL_SIZE = 16
 
-type Cache = {
-	Pool: { Motor6D },
-	InUse: { [Motor6D]: boolean },
-	Get: (self: Cache) -> Motor6D,
-	Return: (self: Cache, motor: Motor6D) -> (),
-}
+local root: Folder? = nil
+local motorFolder: Folder? = nil
+local wheelFolder: Folder? = nil
+local pool: { Motor6D } = {}
+local inUse: { [Motor6D]: boolean } = {}
 
-local Motor6DCache = {}
-Motor6DCache.__index = Motor6DCache
-
-function Motor6DCache.new(): Cache
-	local self = setmetatable({
-		Pool = {},
-		InUse = {},
-	}, Motor6DCache) :: Cache
-
-	for _ = 1, INITIAL_POOL_SIZE do
-		table.insert(self.Pool, Instance.new("Motor6D"))
+local function getFolders(): (Folder, Folder)
+	if root then
+		return motorFolder :: Folder, wheelFolder :: Folder
 	end
 
-	return self
+	root = Instance.new("Folder")
+	root.Name = "SuspensionVisuals"
+	root.Parent = workspace.Terrain
+
+	motorFolder = Instance.new("Folder")
+	motorFolder.Name = "Motors"
+	motorFolder.Parent = root
+
+	wheelFolder = Instance.new("Folder")
+	wheelFolder.Name = "Wheels"
+	wheelFolder.Parent = root
+
+	for _ = 1, INITIAL_POOL_SIZE do
+		local motor = Instance.new("Motor6D")
+		motor.Parent = motorFolder
+		table.insert(pool, motor)
+	end
+
+	return motorFolder, wheelFolder
 end
 
-function Motor6DCache.Get(self: Cache): Motor6D
-	local motor = table.remove(self.Pool)
+local Motor6DCache = {}
+
+function Motor6DCache.Get(): Motor6D
+	local folder = getFolders()
+	local motor = table.remove(pool)
 	if not motor then
 		motor = Instance.new("Motor6D")
 	end
-	self.InUse[motor] = true
+	inUse[motor] = true
+	motor.Parent = folder
 	return motor
 end
 
-function Motor6DCache.Return(self: Cache, motor: Motor6D)
-	if not self.InUse[motor] then
+function Motor6DCache.Return(motor: Motor6D)
+	if not inUse[motor] then
 		return
 	end
 
-	self.InUse[motor] = nil
-	motor.Parent = nil
+	inUse[motor] = nil
 	motor.Part0 = nil
 	motor.Part1 = nil
 	motor.C0 = CFrame.identity
 	motor.C1 = CFrame.identity
 	motor.Transform = CFrame.identity
-	table.insert(self.Pool, motor)
+	motor.Parent = motorFolder
+	table.insert(pool, motor)
+end
+
+function Motor6DCache.GetWheelFolder(): Folder
+	local _, folder = getFolders()
+	return folder
 end
 
 return Motor6DCache
