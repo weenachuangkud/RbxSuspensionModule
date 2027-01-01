@@ -183,7 +183,7 @@ local function getCastShape(wheel: InternalWheel, source: BasePart): BasePart
 	return clone
 end
 
-local function getVisualCastResult(wheel: InternalWheel, chassis: BasePart, wheelSettings: Types.Settings, params: RaycastParams): RaycastResult?
+local function getVisualCastResult(wheel: InternalWheel, chassis: BasePart, wheelSettings: Types.Settings, params: RaycastParams, steerValue: number): RaycastResult?
 	local origin = wheel.Attachment.WorldPosition
 	local up = chassis.CFrame.UpVector
 	local down = -up
@@ -195,7 +195,6 @@ local function getVisualCastResult(wheel: InternalWheel, chassis: BasePart, whee
 		return workspace:Spherecast(origin + up * castRadius, castRadius, down * rayLength, params)
 	elseif wheelSettings.CastType == "Shape" then
 		local source = wheelSettings.CastShape :: BasePart
-		local steerValue = if wheel.Override.Steer ~= nil then wheel.Override.Steer else 0
 		local steerAngle = if wheelSettings.Steered then -steerValue * math.rad(wheelSettings.MaxSteerAngle) else 0
 		local frame = getShapeFrame(origin, chassis, steerAngle)
 		local extent = getShapeExtent(source, frame, up)
@@ -247,10 +246,18 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 		return
 	end
 
+	local settings = vehicle.Settings
+	local params = getRaycastParams(chassis)
 	if not vehicle.IsActive then
 		for _, wheel in vehicle.Wheels do
 			clearParkedHold(wheel)
 			clearDebug(wheel)
+			if wheel.Attachment.Parent and wheel.VisualMotor then
+				local wheelSettings = getWheelSettings(settings, wheel.Override)
+				local steerValue = if wheel.Override.Steer ~= nil then wheel.Override.Steer else vehicle.Steer
+				local result = getVisualCastResult(wheel, chassis, wheelSettings, params, steerValue)
+				updateVisual(wheel, chassis, wheelSettings, result, steerValue, deltaTime)
+			end
 		end
 		if not vehicle.ForcesCleared then
 			for _, wheel in vehicle.Wheels do
@@ -262,8 +269,6 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 	end
 	vehicle.ForcesCleared = false
 
-	local settings = vehicle.Settings
-	local params = getRaycastParams(chassis)
 	local up = chassis.CFrame.UpVector
 	local down = -up
 	local massPerWheel = chassis.AssemblyMass / math.max(#vehicle.Wheels, 1)
@@ -304,6 +309,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			result = workspace:Raycast(origin, down * rayLength, params)
 		end
 		local hitDistance = if result then result.Distance else rayLength
+		updateVisual(wheel, chassis, wheelSettings, result, steerValue, deltaTime)
 		local currentLength = hitDistance - wheelSettings.WheelRadius
 		local grounded = result ~= nil
 		if not grounded then
