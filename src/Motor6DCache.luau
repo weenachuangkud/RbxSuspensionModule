@@ -10,9 +10,13 @@ local inUse: { [Motor6D]: boolean } = {}
 local Motor6DCache = { WheelFolder = nil :: Folder? }
 
 local function getFolders(): (Folder, Folder)
-	if root then
-		return motorFolder :: Folder, wheelFolder :: Folder
+	if root and root.Parent == workspace.Terrain and motorFolder and motorFolder.Parent == root and wheelFolder and wheelFolder.Parent == root then
+		return motorFolder, wheelFolder
 	end
+	root = nil
+	motorFolder = nil
+	wheelFolder = nil
+	Motor6DCache.WheelFolder = nil
 
 	root = Instance.new("Folder")
 	root.Name = "SuspensionVisuals"
@@ -54,13 +58,18 @@ function Motor6DCache.Return(motor: Motor6D)
 	end
 
 	inUse[motor] = nil
-	motor.Part0 = nil
-	motor.Part1 = nil
-	motor.C0 = CFrame.identity
-	motor.C1 = CFrame.identity
-	motor.Transform = CFrame.identity
-	motor.Parent = motorFolder
-	table.insert(pool, motor)
+	local ok = pcall(function()
+		motor.Part0 = nil
+		motor.Part1 = nil
+		motor.C0 = CFrame.identity
+		motor.C1 = CFrame.identity
+		motor.Transform = CFrame.identity
+		local folder = getFolders()
+		motor.Parent = folder
+	end)
+	if ok then
+		table.insert(pool, motor)
+	end
 end
 
 
