@@ -243,6 +243,7 @@ end
 local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 	local chassis = vehicle.Handle.Chassis
 	if not chassis.Parent then
+		Simulation.destroy(vehicle.Handle.ID)
 		return
 	end
 
@@ -776,6 +777,7 @@ function Simulation.destroy(id: number)
 		end
 		clearDebug(wheel)
 		clearCastShape(wheel)
+		removeVisual(wheel)
 	end
 end
 
