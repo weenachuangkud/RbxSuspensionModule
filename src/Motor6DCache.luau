@@ -7,6 +7,7 @@ local motorFolder: Folder? = nil
 local wheelFolder: Folder? = nil
 local pool: { Motor6D } = {}
 local inUse: { [Motor6D]: boolean } = {}
+local Motor6DCache = { WheelFolder = nil :: Folder? }
 
 local function getFolders(): (Folder, Folder)
 	if root then
@@ -35,8 +36,6 @@ local function getFolders(): (Folder, Folder)
 	return motorFolder, wheelFolder
 end
 
-local Motor6DCache = {}
-Motor6DCache.WheelFolder = nil
 
 function Motor6DCache.Get(): Motor6D
 	local folder = getFolders()
