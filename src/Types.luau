@@ -28,6 +28,7 @@ export type WheelOverride = {
 	LateralGrip: number?,
 	LongitudinalGrip: number?,
 	Wheel: WheelModel?,
+	ShowWheel: boolean?,
 	VisualWheelOffset: CFrame?,
 }
 
@@ -53,6 +54,7 @@ export type Settings = {
 	MaxSpeed: number,
 	Debug: boolean,
 	Wheel: WheelModel?,
+	ShowWheel: boolean,
 	VisualWheelOffset: CFrame?,
 	WheelOverrides: { [string]: WheelOverride },
 }
