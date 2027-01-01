@@ -139,6 +139,7 @@ The quick start only shows the basic calls. This is a setup you can use in a gam
 ReplicatedStorage
   Suspension        (this module)
   CarConfig         (ModuleScript)
+  WheelTemplates    (Folder; wheel parts or models)
 StarterPlayer > StarterCharacterScripts
   CarClient         (LocalScript)
 Workspace
@@ -156,6 +157,7 @@ Both scripts use this, so you only tune the car in one place.
 
 ```lua
 local Suspension = require(script.Parent:WaitForChild("Suspension"))
+local wheelTemplates = script.Parent:WaitForChild("WheelTemplates")
 
 return function(chassis: BasePart)
     local settings = Suspension.NewSettings()
@@ -169,10 +171,17 @@ return function(chassis: BasePart)
     }
 
     local wheels = {}
+    local visualWheels = {}
     for _, name in { "FL", "FR", "RL", "RR" } do
-        table.insert(wheels, chassis:WaitForChild(name))
+        local attachment = chassis:WaitForChild(name)
+        table.insert(wheels, attachment)
+        table.insert(visualWheels, {
+            Attachment = attachment,
+            Wheel = wheelTemplates:WaitForChild("Wheel" .. name),
+        })
     end
-    return settings, wheels
+
+    return settings, wheels, visualWheels
 end
 ```
 
@@ -318,49 +327,17 @@ Press Play and sit on the seat. Use W/S to drive and brake, A/D to steer, and Sp
 
 ## Wheel visuals
 
-Wheel visuals are client-side only. Create the Motor6Ds on the server (or in Studio), so every client receives the same joints. This example uses the `Car` part layout from the drivable car example. Add four wheel parts named `WheelFL`, `WheelFR`, `WheelRL` and `WheelRR` as children of `Car`.
+The wheel visuals are client-side. Give the module the wheel parts or models you want to use. It clones them, welds each clone together, and creates the Motor6Ds. Your original wheel objects are not changed.
 
-Each wheel part must:
+Put the source wheels in ReplicatedStorage > WheelTemplates, with names such as WheelFL, WheelFR, WheelRL and WheelRR. A wheel can be a single BasePart or a Model. Each Model must have a PrimaryPart. Keep the source objects Archivable. The module does not resize the cloned parts.
 
-- Be unanchored and `Massless = true`.
-- Have `CanCollide = false` and `CanQuery = false`.
-- Be oriented so its local X axis points sideways, along the wheel axle.
-
-### CarServer: create the wheel motors
-
-Add this to the existing `CarServer` Script after `car` and `settings` are defined. You can also create these Motor6Ds in Studio with the same properties.
-
-```lua
-local wheelParts = {
-    FL = car.WheelFL,
-    FR = car.WheelFR,
-    RL = car.WheelRL,
-    RR = car.WheelRR,
-}
-
-for name, wheelPart in wheelParts do
-    wheelPart.Anchored = false
-    wheelPart.Massless = true
-    wheelPart.CanCollide = false
-    wheelPart.CanQuery = false
-
-    local motor = Instance.new("Motor6D")
-    motor.Name = "Wheel" .. name
-    motor.Part0 = car
-    motor.Part1 = wheelPart
-    motor.C0 = car[name].CFrame
-    motor.C1 = CFrame.identity
-    motor.Parent = car
-end
-```
-
-The wheel attachments (`FL`, `FR`, `RL`, `RR`) stay on the `Car` chassis. Each Motor6D connects the chassis to its matching wheel part.
+The module sets every cloned BasePart to unanchored, massless, and non-collidable, non-queryable and non-touchable. It removes the clone's old joints and welds its other parts to the main part. Make sure the wheel's local X axis points along its axle.
 
 ### CarVisuals: animate every car on every client
 
-Put this in a `LocalScript` under `StarterPlayerScripts`. It finds existing cars and starts visuals for cars added later. Every client runs this for every car; it does not require the local player to be the driver.
+Put this in a LocalScript under StarterPlayerScripts. It finds existing cars and starts visuals for cars added later. Every client runs this for every car; it does not require the local player to be the driver.
 
-```lua
+~~~lua
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -377,39 +354,8 @@ local function addCar(car)
     end
     pending[car] = true
 
-    local wheelConfigs = {}
-    local settings = getConfig(car)
-    local overrides = settings.WheelOverrides
-
-    for _, name in { "FL", "FR", "RL", "RR" } do
-        local attachment = car:WaitForChild(name, 10)
-        local motor = car:WaitForChild("Wheel" .. name, 10)
-        if not (attachment and attachment:IsA("Attachment") and motor and motor:IsA("Motor6D")) then
-            pending[car] = nil
-            return
-        end
-
-        local override = overrides[name] or {}
-        local limitsEnabled = override.LimitsEnabled
-        if limitsEnabled == nil then
-            limitsEnabled = settings.LimitsEnabled
-        end
-
-        table.insert(wheelConfigs, {
-            Attachment = attachment,
-            Motor = motor,
-            Radius = override.WheelRadius or settings.WheelRadius,
-            MaxLength = if limitsEnabled
-                then (override.MaxLength or settings.MaxLength)
-                else (override.FreeLength or settings.FreeLength),
-            Steered = override.Steered == true,
-            MaxSteerAngle = override.MaxSteerAngle or settings.MaxSteerAngle,
-        })
-    end
-
-    if car.Parent then
-        controllers[car] = Suspension.WheelVisuals.new(car, wheelConfigs)
-    end
+    local settings, _, visualWheels = getConfig(car)
+    controllers[car] = Suspension.WheelVisuals.new(car, settings, visualWheels)
     pending[car] = nil
 end
 
@@ -422,23 +368,36 @@ Workspace.ChildAdded:Connect(function(car)
 end)
 
 RunService.PreSimulation:Connect(function()
-    for car, visual in controllers do
+    for car, visuals in controllers do
         if not car.Parent then
-            visual:Destroy()
+            visuals:Destroy()
             controllers[car] = nil
         else
             -- The server replicates the current driver's steer value in this attribute.
-            visual:SetSteer(car:GetAttribute("Steer") or 0)
+            visuals:SetSteer(car:GetAttribute("Steer") or 0)
         end
     end
 end)
-```
+~~~
 
-The client reads `CarConfig` so each wheel's `Radius` and visual travel length match its effective suspension settings, including per-wheel overrides. When the effective `LimitsEnabled` is true, it uses `MaxLength`; otherwise, it uses `FreeLength`. The per-wheel `LimitsEnabled` override takes priority even when it is `false`. If you change the suspension settings, keep the visual setup using the same configuration.
+Each visual wheel uses its attachment and source wheel from CarConfig. The module reads WheelRadius, Steered and MaxSteerAngle from the settings, applying overrides by the wheel's Name (or its attachment name). It uses MaxLength when the effective LimitsEnabled is true, otherwise it uses FreeLength. A per-wheel override takes priority, including LimitsEnabled = false.
 
-The existing `CarServer` creates a `SteerEvent` RemoteEvent under the car. The driver's `CarClient` sends `seat.SteerFloat` when it changes. The server accepts the value only from the current driver and only when it is a number in the range -1 to 1 (NaN is rejected), then replicates it through the car's `Steer` attribute. The server resets the attribute to 0 whenever the seat occupant changes, including when the seat becomes empty.
+The CarServer and CarClient examples above keep the shared Steer attribute. The driver sends seat.SteerFloat through SteerEvent; the server validates the current driver and value before updating the attribute. The server resets it to 0 when the seat becomes empty.
 
-The module only changes `Motor.Transform`; it does not apply forces or change suspension physics. Call `visual:Destroy()` when removing a car's visual controller.
+~~~lua
+local visuals = Suspension.WheelVisuals.new(car, settings, {
+    {
+        Attachment = car.FL,
+        Wheel = wheelTemplates.WheelFL,
+        -- VisualWheelOffset = CFrame.new(0, 0, 0),
+    },
+})
+
+visuals:SetSteer(0.5) -- -1 to 1
+visuals:Destroy()
+~~~
+
+When the chassis is removed, the module automatically returns its Motor6Ds to the shared cache and destroys the cloned wheels. Calling Destroy() does the same. Wheel visuals only change Motor6D.Transform; they do not change suspension physics.
 
 ## Settings
 
