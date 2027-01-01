@@ -771,9 +771,13 @@ function Simulation.destroy(id: number)
 	end
 	vehicles[id] = nil
 	for _, wheel in vehicle.Wheels do
-		wheel.Force.Force = Vector3.zero
-		if wheel.OwnsForce then
-			wheel.Force:Destroy()
+		if wheel.Force.Parent then
+			pcall(function()
+				wheel.Force.Force = Vector3.zero
+			end)
+			if wheel.OwnsForce and wheel.Force.Parent then
+				wheel.Force:Destroy()
+			end
 		end
 		clearDebug(wheel)
 		clearCastShape(wheel)
