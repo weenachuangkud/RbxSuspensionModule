@@ -385,6 +385,8 @@ Each visual wheel uses its attachment and source wheel from CarConfig. The modul
 The CarServer and CarClient examples above keep the shared Steer attribute. The driver sends seat.SteerFloat through SteerEvent; the server validates the current driver and value before updating the attribute. The server resets it to 0 when the seat becomes empty.
 
 ~~~lua
+local wheelTemplates = game:GetService("ReplicatedStorage"):WaitForChild("WheelTemplates")
+
 local visuals = Suspension.WheelVisuals.new(car, settings, {
     {
         Attachment = car.FL,
