@@ -95,7 +95,11 @@ export type WheelState = {
 }
 
 export type DebugHandles = {
-	Wireframe: WireframeHandleAdornment,
+	Cast: WireframeHandleAdornment,
+	Spring: WireframeHandleAdornment,
+	Tire: WireframeHandleAdornment,
+	Limits: WireframeHandleAdornment,
+	Cross: WireframeHandleAdornment,
 }
 
 export type InternalWheel = {
