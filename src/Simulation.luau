@@ -509,7 +509,7 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 		seenAttachments[attachment] = true
 
 		local override = settings.WheelOverrides[wheelName] or {}
-		local visualSource = if isClient then (override.Wheel or settings.Wheel) else nil
+		local visualSource = if isClient and (override.ShowWheel == nil and settings.ShowWheel or override.ShowWheel == true) then (override.Wheel or settings.Wheel) else nil
 		validateVisualSource(visualSource)
 		table.insert(preparedWheels, {
 			Attachment = attachment,
@@ -643,7 +643,7 @@ function Simulation.update(update: Types.UpdateData)
 					or field == "DriveTorque" or field == "BrakeTorque" or field == "MaxSteerAngle" or field == "MaxSpeed"
 					or field == "LateralFriction" or field == "LongitudinalFriction" or field == "Stiffness" or field == "Damping"
 					or field == "FreeLength" or field == "LimitsEnabled" or field == "MinLength" or field == "MaxLength"
-					or field == "MaxForce" or field == "WheelRadius" or field == "LateralGrip" or field == "LongitudinalGrip" or field == "Wheel" or field == "VisualWheelOffset"
+					or field == "MaxForce" or field == "WheelRadius" or field == "LateralGrip" or field == "LongitudinalGrip" or field == "Wheel" or field == "ShowWheel" or field == "VisualWheelOffset"
 				assert(valid, "Unknown wheel override field: " .. field)
 				fieldCount += 1
 			end
@@ -678,7 +678,8 @@ function Simulation.update(update: Types.UpdateData)
 		local effectiveCastType = merged.CastType or vehicle.Settings.CastType
 		local effectiveCastShape = merged.CastShape or vehicle.Settings.CastShape
 		assert(effectiveCastType ~= "Shape" or effectiveCastShape ~= nil, "CastShape is required when CastType is Shape")
-		local visualSource = if RunService:IsClient() then (merged.Wheel or vehicle.Settings.Wheel) else nil
+		local showWheel = if merged.ShowWheel ~= nil then merged.ShowWheel else vehicle.Settings.ShowWheel
+		local visualSource = if RunService:IsClient() and showWheel then (merged.Wheel or vehicle.Settings.Wheel) else nil
 		validateVisualSource(visualSource)
 		local minLength = merged.MinLength or vehicle.Settings.MinLength
 		local maxLength = merged.MaxLength or vehicle.Settings.MaxLength
@@ -694,7 +695,8 @@ function Simulation.update(update: Types.UpdateData)
 	local visualSuccess, visualFailure = pcall(function()
 		if RunService:IsClient() then
 			for _, staged in stagedOverrides do
-				local oldSource = staged.Wheel.Override.Wheel or vehicle.Settings.Wheel
+				local oldShowWheel = if staged.Wheel.Override.ShowWheel ~= nil then staged.Wheel.Override.ShowWheel else vehicle.Settings.ShowWheel
+				local oldSource = if oldShowWheel then (staged.Wheel.Override.Wheel or vehicle.Settings.Wheel) else nil
 				if oldSource ~= staged.VisualSource then
 					local replacement: { Clone: Types.WheelModel?, MainPart: BasePart?, Motor: Motor6D? } = { Clone = nil, MainPart = nil, Motor = nil }
 					if staged.VisualSource then
