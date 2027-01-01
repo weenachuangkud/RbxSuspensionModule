@@ -407,6 +407,8 @@ settings.CastShape = workspace.WheelCastShape
 
 All cast types use the same suspension length on flat ground.
 
+## Debug
+
 When `Debug = true`, each wheel redraws its visualizers every simulation step using `WireframeHandleAdornment` with `AlwaysOnTop = true`:
 - Blue: ray line, sphere rings, or cylinder outline for the cast.
 - Green: spring force arrow.
@@ -415,13 +417,6 @@ When `Debug = true`, each wheel redraws its visualizers every simulation step us
 Arrow length is the force magnitude divided by `DebugForceScale`. The default is 500 force units per stud. Debug geometry is cleared before each redraw and destroyed when debugging is disabled. Debug visualizers do not affect suspension physics.
 
 When `LimitsEnabled = true`, yellow markers show the minimum and maximum spring length, with a line between them. A small white cross shows the wheel center at its current spring length. These markers are hidden when limits are off.
-
-When `Debug = true`, each wheel redraws its visualizers every simulation step using `WireframeHandleAdornment` with `AlwaysOnTop = true`:
-- Blue: ray line, sphere rings, or cylinder outline for the cast.
-- Green: spring force arrow.
-- Pink: tire force arrow.
-
-Arrow length is the force magnitude divided by `DebugForceScale`. The default is 500 force units per stud. Debug geometry is cleared before each redraw and destroyed when debugging is disabled. Debug visualizers do not affect suspension physics.
 
 ## Multiplayer
 
