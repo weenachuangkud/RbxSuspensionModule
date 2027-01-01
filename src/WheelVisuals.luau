@@ -293,8 +293,8 @@ function WheelVisuals.new(chassis: BasePart, settings: Types.Settings, wheels: {
 	self.StepConnection = RunService.PreSimulation:Connect(function(deltaTime)
 		step(self, deltaTime)
 	end)
-	self.AncestryConnection = chassis.AncestryChanged:Connect(function(_, parent)
-		if parent == nil then
+	self.AncestryConnection = chassis.AncestryChanged:Connect(function()
+		if not chassis:IsDescendantOf(game) then
 			self:Destroy()
 		end
 	end)
