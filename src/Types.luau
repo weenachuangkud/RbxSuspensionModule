@@ -1,5 +1,7 @@
 --!strict
 
+export type WheelModel = BasePart | Model
+
 export type WheelOverride = {
 	CastType: ("Ray" | "Sphere" | "Shape")?,
 	CastRadius: number?,
@@ -25,6 +27,8 @@ export type WheelOverride = {
 	WheelRadius: number?,
 	LateralGrip: number?,
 	LongitudinalGrip: number?,
+	Wheel: WheelModel?,
+	VisualWheelOffset: CFrame?,
 }
 
 export type Settings = {
@@ -48,20 +52,13 @@ export type Settings = {
 	MaxSteerAngle: number,
 	MaxSpeed: number,
 	Debug: boolean,
+	Wheel: WheelModel?,
+	VisualWheelOffset: CFrame?,
 	WheelOverrides: { [string]: WheelOverride },
 }
 
 export type InitSettings = {
 	SimulationMode: ("Serial" | "Parallel")?,
-}
-
-export type WheelModel = BasePart | Model
-
-export type VisualWheel = {
-	Attachment: Attachment,
-	Wheel: WheelModel,
-	Name: string?,
-	VisualWheelOffset: CFrame?,
 }
 
 export type WheelInput = Attachment | {
@@ -113,6 +110,11 @@ export type InternalWheel = {
 	CastShapePart: BasePart?,
 	CastShapeSource: BasePart?,
 	DebugHandles: DebugHandles?,
+	VisualClone: WheelModel?,
+	VisualMainPart: BasePart?,
+	VisualMotor: Motor6D?,
+	VisualLength: number,
+	VisualSpin: number,
 	State: WheelState,
 }
 
