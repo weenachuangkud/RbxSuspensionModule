@@ -109,10 +109,9 @@ function SlipTire.solve(
 		longitudinal /= 1 + substep * longitudinalStiffness / mass
 		lateral /= 1 + substep * lateralStiffness / mass
 
-		local gripMagnitude = math.sqrt(
-			(longitudinal / (load * longitudinalGrip)) ^ 2
-				+ (lateral / (load * lateralGrip)) ^ 2
-		)
+		local normalizedLongitudinal = if longitudinalGrip > 0 then longitudinal / (load * longitudinalGrip) else 0
+		local normalizedLateral = if lateralGrip > 0 then lateral / (load * lateralGrip) else 0
+		local gripMagnitude = math.sqrt(normalizedLongitudinal ^ 2 + normalizedLateral ^ 2)
 		if gripMagnitude > 1 then
 			longitudinal /= gripMagnitude
 			lateral /= gripMagnitude
