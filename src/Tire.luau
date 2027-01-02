@@ -48,10 +48,10 @@ function Tire.solve(
 	steerAngle: number,
 	up: Vector3,
 	settings: Parameters
-): Vector3
+): (Vector3, number)
 	local groundForward, groundRight = Tire.getGroundAxes(forward, right, normal, up, steerAngle)
 	if groundForward == Vector3.zero or groundRight == Vector3.zero then
-		return Vector3.zero
+		return Vector3.zero, 0
 	end
 
 	local forwardSpeed = velocity:Dot(groundForward)
@@ -62,6 +62,8 @@ function Tire.solve(
 	if isDriven and math.abs(forwardSpeed) <= settings.MaxSpeed then
 		drive = throttle * settings.DriveTorque / settings.WheelRadius
 	end
+
+	local debugDriveForce = if brake > 0 then 0 else math.clamp(drive, -load * settings.LongitudinalGrip, load * settings.LongitudinalGrip)
 
 	local braking = 0
 	if brake > 0 then
@@ -75,7 +77,7 @@ function Tire.solve(
 	lateral = math.clamp(lateral, -load * settings.LateralGrip, load * settings.LateralGrip)
 	longitudinal = math.clamp(longitudinal, -load * settings.LongitudinalGrip, load * settings.LongitudinalGrip)
 
-	return groundRight * lateral + groundForward * longitudinal
+	return groundRight * lateral + groundForward * longitudinal, debugDriveForce
 end
 
 return Tire

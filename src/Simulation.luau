@@ -351,6 +351,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 		local load = 0
 		local bumpForce = 0
 		local tireForce = Vector3.zero
+		local driveForce = Vector3.zero
 		if grounded then
 			load = Spring.solve(currentLength, verticalSpeed, {
 				Stiffness = wheelSettings.Stiffness,
@@ -411,7 +412,8 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			else
 				clearParkedHold(wheel)
 				local velocity = chassis:GetVelocityAtPosition(contactPoint)
-				tireForce = Tire.solve(
+				local driveForceMagnitude
+				tireForce, driveForceMagnitude = Tire.solve(
 					velocity,
 					chassis.CFrame.LookVector,
 					chassis.CFrame.RightVector,
@@ -434,6 +436,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 						MaxSpeed = wheelSettings.MaxSpeed,
 					}
 				)
+				driveForce = groundForward * driveForceMagnitude
 			end
 		end
 
@@ -463,6 +466,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 				if castType == "Shape" then wheelSettings.CastShape else nil,
 				normal * load,
 				tireForce,
+				driveForce,
 				settings.DebugForceScale,
 				wheelSettings.LimitsEnabled,
 				wheelSettings.MinLength,

@@ -101,6 +101,8 @@ export type DebugHandles = {
 	SpringCone: ConeHandleAdornment,
 	TireLine: LineHandleAdornment,
 	TireCone: ConeHandleAdornment,
+	DriveLine: LineHandleAdornment,
+	DriveCone: ConeHandleAdornment,
 	Sphere: SphereHandleAdornment,
 	Shape: BasePart?,
 	ShapeSource: BasePart?,
