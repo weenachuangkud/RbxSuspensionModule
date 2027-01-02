@@ -145,18 +145,27 @@ function Debug.update(
 				descendant:Destroy()
 			end
 			clone.Name = "SuspensionShapeDebug"
-			clone.Anchored = true
+			clone.Anchored = false
+			clone.Massless = true
 			clone.CanCollide = false
 			clone.CanQuery = false
 			clone.CanTouch = false
 			clone.Color = BLUE
 			clone.Transparency = 0.5
+			local weld = Instance.new("Weld")
+			weld.Name = "SuspensionShapeWeld"
+			weld.Part0 = chassis
+			weld.Part1 = clone
+			weld.C1 = CFrame.identity
+			weld.Parent = clone
 			clone.Parent = chassis
 			handles.Shape = clone
 			handles.ShapeSource = castShape
 		end
 		local shape = handles.Shape
-		shape.CFrame = shapeFrame + down * hitDistance
+		local weld = shape:FindFirstChild("SuspensionShapeWeld") :: Weld
+		local shapeDebugFrame = shapeFrame + down * hitDistance
+		weld.C0 = chassis.CFrame:ToObjectSpace(shapeDebugFrame)
 		shape.Transparency = 0.5
 	end
 
