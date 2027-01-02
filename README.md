@@ -370,9 +370,17 @@ RunService.PreSimulation:Connect(function()
         end
 
         local throttle = if seat then seat.ThrottleFloat else 0
+        local brake = 0
         local steer = car:GetAttribute("Steer") or 0
         if seat then
             steer = seat.SteerFloat
+            local speed = car.AssemblyLinearVelocity:Dot(car.CFrame.LookVector)
+            if throttle == 0 then
+                brake = if math.abs(speed) < 8 then 1 else 0.35
+            elseif throttle * speed < 0 and math.abs(speed) > 2 then
+                throttle = 0
+                brake = 1
+            end
         end
 
         Suspension.UpdateData({
@@ -380,7 +388,7 @@ RunService.PreSimulation:Connect(function()
             IsActive = isDriver and seat ~= nil,
             Throttle = throttle,
             Steer = steer,
-            Brake = 0,
+            Brake = brake,
         })
     end
 end)
