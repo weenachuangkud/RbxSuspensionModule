@@ -3,6 +3,12 @@
 export type WheelModel = BasePart | Model
 
 export type WheelOverride = {
+	TireModel: ("Simple" | "Slip")?,
+	WheelInertia: number?,
+	PeakSlipRatio: number?,
+	PeakSlipAngle: number?,
+	SlideGripRatio: number?,
+	TireSubsteps: number?,
 	CastType: ("Ray" | "Sphere" | "Shape")?,
 	CastRadius: number?,
 	CastShape: BasePart?,
@@ -41,6 +47,12 @@ export type Settings = {
 	MaxLength: number,
 	MaxForce: number,
 	WheelRadius: number,
+	TireModel: "Simple" | "Slip",
+	WheelInertia: number?,
+	PeakSlipRatio: number,
+	PeakSlipAngle: number,
+	SlideGripRatio: number,
+	TireSubsteps: number,
 	CastType: "Ray" | "Sphere" | "Shape",
 	CastRadius: number?,
 	CastShape: BasePart?,
@@ -93,6 +105,9 @@ export type WheelState = {
 	Load: number,
 	Normal: Vector3,
 	Material: Enum.Material?,
+	AngularSpeed: number,
+	SlipRatio: number,
+	SlipAngle: number,
 }
 
 export type DebugHandles = {
@@ -128,6 +143,7 @@ export type InternalWheel = {
 	VisualMotor: Motor6D?,
 	VisualLength: number,
 	VisualSpin: number,
+	AngularSpeed: number,
 	State: WheelState,
 }
 

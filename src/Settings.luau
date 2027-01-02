@@ -13,6 +13,12 @@ local DEFAULTS: Types.Settings = {
 	MaxLength = 3,
 	MaxForce = math.huge,
 	WheelRadius = 1,
+	TireModel = "Simple",
+	WheelInertia = nil,
+	PeakSlipRatio = 0.12,
+	PeakSlipAngle = math.rad(8),
+	SlideGripRatio = 0.75,
+	TireSubsteps = 8,
 	Wheel = nil,
 	ShowWheel = true,
 	VisualWheelOffset = CFrame.identity,
@@ -65,7 +71,9 @@ end
 
 function Settings.validateOverride(override: Types.WheelOverride)
 	for key, value in override do
-		if key == "CastType" then
+		if key == "TireModel" then
+			assert(value == "Simple" or value == "Slip", "TireModel override must be Simple or Slip")
+		elseif key == "CastType" then
 			assert(value == "Ray" or value == "Sphere" or value == "Shape", "CastType override must be Ray, Sphere or Shape")
 		elseif key == "CastShape" then
 			assert(value == nil or (typeof(value) == "Instance" and value:IsA("BasePart") and value.Archivable), "CastShape override must be an Archivable BasePart")
@@ -82,6 +90,14 @@ function Settings.validateOverride(override: Types.WheelOverride)
 			validateNumber(key .. " override", value, 0, 1)
 		elseif key == "Stiffness" or key == "Damping" or key == "FreeLength" or key == "MinLength" or key == "MaxLength" or key == "MaxForce" or key == "WheelRadius" or key == "LateralGrip" or key == "LongitudinalGrip" or key == "DriveTorque" or key == "BrakeTorque" or key == "MaxSteerAngle" or key == "MaxSpeed" or key == "LateralFriction" or key == "LongitudinalFriction" or key == "CastRadius" then
 			validateNumber(key .. " override", value, 0)
+		elseif key == "WheelInertia" or key == "PeakSlipRatio" or key == "PeakSlipAngle" then
+			validateNumber(key .. " override", value, 0)
+			assert(value > 0, key .. " override must be positive")
+		elseif key == "SlideGripRatio" then
+			validateNumber(key .. " override", value, 0, 1)
+		elseif key == "TireSubsteps" then
+			validateNumber(key .. " override", value, 1)
+			assert(value % 1 == 0, "TireSubsteps override must be an integer")
 		else
 			error("Unknown wheel override field: " .. tostring(key))
 		end
@@ -93,6 +109,7 @@ function Settings.validate(settings: Types.Settings)
 		validateNumber(key, (settings :: any)[key], 0)
 	end
 
+	assert(settings.TireModel == "Simple" or settings.TireModel == "Slip", "TireModel must be Simple or Slip")
 	assert(settings.CastType == "Ray" or settings.CastType == "Sphere" or settings.CastType == "Shape", "CastType must be Ray, Sphere or Shape")
 	validateNumber("CastRadius", settings.CastRadius or settings.WheelRadius, 0, settings.WheelRadius)
 	assert((settings.CastRadius or settings.WheelRadius) > 0, "CastRadius must be positive")
@@ -108,6 +125,14 @@ function Settings.validate(settings: Types.Settings)
 	assert(settings.DebugForceScale > 0, "DebugForceScale must be greater than zero")
 	validateNumber("DebugVelocityScale", settings.DebugVelocityScale, 0)
 	assert(settings.DebugVelocityScale > 0, "DebugVelocityScale must be greater than zero")
+	if settings.WheelInertia ~= nil then validateNumber("WheelInertia", settings.WheelInertia, 0); assert(settings.WheelInertia > 0, "WheelInertia must be positive") end
+	validateNumber("PeakSlipRatio", settings.PeakSlipRatio, 0)
+	assert(settings.PeakSlipRatio > 0, "PeakSlipRatio must be positive")
+	validateNumber("PeakSlipAngle", settings.PeakSlipAngle, 0)
+	assert(settings.PeakSlipAngle > 0, "PeakSlipAngle must be positive")
+	validateNumber("SlideGripRatio", settings.SlideGripRatio, 0, 1)
+	validateNumber("TireSubsteps", settings.TireSubsteps, 1)
+	assert(settings.TireSubsteps % 1 == 0, "TireSubsteps must be an integer")
 	assert(type(settings.WheelOverrides) == "table", "WheelOverrides must be a table")
 	assert(settings.MinLength <= settings.MaxLength, "MinLength cannot exceed MaxLength")
 
@@ -116,6 +141,9 @@ function Settings.validate(settings: Types.Settings)
 		assert(type(override) == "table", "WheelOverrides values must be tables")
 		Settings.validateOverride(override)
 		local wheelRadius = override.WheelRadius or settings.WheelRadius
+		if override.WheelInertia ~= nil then assert(override.WheelInertia > 0, "WheelInertia override must be positive") end
+		assert((override.PeakSlipRatio or settings.PeakSlipRatio) > 0, "PeakSlipRatio override must be positive")
+		assert((override.PeakSlipAngle or settings.PeakSlipAngle) > 0, "PeakSlipAngle override must be positive")
 		local castRadius = override.CastRadius or settings.CastRadius or wheelRadius
 		assert(castRadius > 0 and castRadius <= wheelRadius, "CastRadius override must be positive and no larger than WheelRadius")
 		local effectiveCastType = override.CastType or settings.CastType

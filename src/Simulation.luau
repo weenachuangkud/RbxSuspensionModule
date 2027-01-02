@@ -3,6 +3,7 @@
 local RunService = game:GetService("RunService")
 local Spring = require(script.Parent.Spring)
 local Tire = require(script.Parent.Tire)
+local SlipTire = require(script.Parent.SlipTire)
 local Debug = require(script.Parent.Debug)
 local SettingsModule = require(script.Parent.Settings)
 local Motor6DCache = require(script.Parent.Motor6DCache)
@@ -94,7 +95,7 @@ local function removeVisual(wheel: InternalWheel)
 	wheel.VisualMainPart = nil
 end
 
-local function updateVisual(wheel: InternalWheel, chassis: BasePart, wheelSettings: Types.Settings, hitDistance: number, steerValue: number, deltaTime: number)
+local function updateVisual(wheel: InternalWheel, chassis: BasePart, wheelSettings: Types.Settings, hitDistance: number, steerValue: number, deltaTime: number, useAngularSpeed: boolean?)
 	local motor = wheel.VisualMotor
 	if not motor or not motor.Parent or not wheel.VisualClone or not wheel.VisualClone.Parent then return end
 	local radius = wheelSettings.WheelRadius
@@ -106,7 +107,11 @@ local function updateVisual(wheel: InternalWheel, chassis: BasePart, wheelSettin
 	local up = chassis.CFrame.UpVector
 	local forward = CFrame.fromAxisAngle(up, steerAngle):VectorToWorldSpace(chassis.CFrame.LookVector)
 	local groundSpeed = chassis:GetVelocityAtPosition(wheel.Attachment.WorldPosition):Dot(forward)
-	wheel.VisualSpin += -groundSpeed / radius * deltaTime
+	if wheelSettings.TireModel == "Slip" and useAngularSpeed then
+		wheel.VisualSpin += -wheel.AngularSpeed * deltaTime
+	else
+		wheel.VisualSpin += -groundSpeed / radius * deltaTime
+	end
 
 	motor.Transform = CFrame.new(0, -wheel.VisualLength, 0)
 		* CFrame.Angles(0, steerAngle, 0)
@@ -287,7 +292,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 				local wheelSettings = getWheelSettings(settings, wheel.Override)
 				local steerValue = if wheel.Override.Steer ~= nil then wheel.Override.Steer else vehicle.Steer
 				local _, hitDistance = getVisualCastResult(wheel, chassis, wheelSettings, params, steerValue)
-				updateVisual(wheel, chassis, wheelSettings, hitDistance, steerValue, deltaTime)
+				updateVisual(wheel, chassis, wheelSettings, hitDistance, steerValue, deltaTime, false)
 			end
 		end
 		if not vehicle.ForcesCleared then
@@ -346,7 +351,9 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			result = workspace:Raycast(castOrigin, down * (rayLength + castLift), params)
 		end
 		local hitDistance = if result then result.Distance - castLift else rayLength
-		updateVisual(wheel, chassis, wheelSettings, hitDistance, steerValue, deltaTime)
+		if wheelSettings.TireModel == "Simple" then
+			updateVisual(wheel, chassis, wheelSettings, hitDistance, steerValue, deltaTime)
+		end
 		local currentLength = hitDistance - wheelSettings.WheelRadius
 		local grounded = result ~= nil
 		if not grounded then
@@ -375,6 +382,18 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 		local bumpForce = 0
 		local tireForce = Vector3.zero
 		local driveForce = Vector3.zero
+		local slipRatio = 0
+		local slipAngle = 0
+		if wheelSettings.TireModel == "Slip" and not grounded then
+			local wheelInertia = wheelSettings.WheelInertia or (0.5 * massPerWheel * 0.1 * wheelSettings.WheelRadius ^ 2)
+			wheel.AngularSpeed = SlipTire.spin(wheel.AngularSpeed, throttle, brake, wheel.Override.Driven == true, deltaTime, {
+				LateralGrip = wheelSettings.LateralGrip, LongitudinalGrip = wheelSettings.LongitudinalGrip,
+				WheelRadius = wheelSettings.WheelRadius, WheelInertia = wheelInertia,
+				DriveTorque = wheelSettings.DriveTorque, BrakeTorque = wheelSettings.BrakeTorque, MaxSpeed = wheelSettings.MaxSpeed,
+				PeakSlipRatio = wheelSettings.PeakSlipRatio, PeakSlipAngle = wheelSettings.PeakSlipAngle,
+				SlideGripRatio = wheelSettings.SlideGripRatio, TireSubsteps = wheelSettings.TireSubsteps,
+			})
+		end
 		if grounded then
 			load = Spring.solve(currentLength, verticalSpeed, {
 				Stiffness = wheelSettings.Stiffness,
@@ -419,6 +438,16 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			end
 
 			if wheel.ParkedHoldPart == contactPart and parkedHoldConditions and groundForward.Magnitude > 0 and groundRight.Magnitude > 0 then
+				if wheelSettings.TireModel == "Slip" then
+					local wheelInertia = wheelSettings.WheelInertia or (0.5 * massPerWheel * 0.1 * wheelSettings.WheelRadius ^ 2)
+					wheel.AngularSpeed = SlipTire.spin(wheel.AngularSpeed, throttle, brake, wheel.Override.Driven == true, deltaTime, {
+						LateralGrip = wheelSettings.LateralGrip, LongitudinalGrip = wheelSettings.LongitudinalGrip,
+						WheelRadius = wheelSettings.WheelRadius, WheelInertia = wheelInertia,
+						DriveTorque = wheelSettings.DriveTorque, BrakeTorque = wheelSettings.BrakeTorque, MaxSpeed = wheelSettings.MaxSpeed,
+						PeakSlipRatio = wheelSettings.PeakSlipRatio, PeakSlipAngle = wheelSettings.PeakSlipAngle,
+						SlideGripRatio = wheelSettings.SlideGripRatio, TireSubsteps = wheelSettings.TireSubsteps,
+					})
+				end
 				tireForce = getParkedHoldForce(
 					wheel,
 					contactPart,
@@ -434,31 +463,46 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 				)
 			else
 				clearParkedHold(wheel)
-				local velocity = chassis:GetVelocityAtPosition(contactPoint)
 				local driveForceMagnitude
-				tireForce, driveForceMagnitude = Tire.solve(
-					velocity,
-					chassis.CFrame.LookVector,
-					chassis.CFrame.RightVector,
-					normal,
-					load,
-					massPerWheel,
-					throttle,
-					brake,
-					wheel.Override.Driven == true,
-					steerAngle,
-					up,
-					{
-						LateralFriction = wheelSettings.LateralFriction,
-						LongitudinalFriction = wheelSettings.LongitudinalFriction,
-						LateralGrip = wheelSettings.LateralGrip,
-						LongitudinalGrip = wheelSettings.LongitudinalGrip,
-						WheelRadius = wheelSettings.WheelRadius,
-						DriveTorque = wheelSettings.DriveTorque,
-						BrakeTorque = wheelSettings.BrakeTorque,
-						MaxSpeed = wheelSettings.MaxSpeed,
-					}
-				)
+				if wheelSettings.TireModel == "Slip" then
+					local wheelInertia = wheelSettings.WheelInertia or (0.5 * massPerWheel * 0.1 * wheelSettings.WheelRadius ^ 2)
+					tireForce, driveForceMagnitude, wheel.AngularSpeed, slipRatio, slipAngle = SlipTire.solve(
+						relativeVelocity, chassis.CFrame.LookVector, chassis.CFrame.RightVector, normal, load, massPerWheel,
+						throttle, brake, wheel.Override.Driven == true, steerAngle, up, deltaTime, wheel.AngularSpeed,
+						{
+							LateralGrip = wheelSettings.LateralGrip, LongitudinalGrip = wheelSettings.LongitudinalGrip,
+							WheelRadius = wheelSettings.WheelRadius, WheelInertia = wheelInertia,
+							DriveTorque = wheelSettings.DriveTorque, BrakeTorque = wheelSettings.BrakeTorque, MaxSpeed = wheelSettings.MaxSpeed,
+							PeakSlipRatio = wheelSettings.PeakSlipRatio, PeakSlipAngle = wheelSettings.PeakSlipAngle,
+							SlideGripRatio = wheelSettings.SlideGripRatio, TireSubsteps = wheelSettings.TireSubsteps,
+						}
+					)
+				else
+					local velocity = chassis:GetVelocityAtPosition(contactPoint)
+					tireForce, driveForceMagnitude = Tire.solve(
+						velocity,
+						chassis.CFrame.LookVector,
+						chassis.CFrame.RightVector,
+						normal,
+						load,
+						massPerWheel,
+						throttle,
+						brake,
+						wheel.Override.Driven == true,
+						steerAngle,
+						up,
+						{
+							LateralFriction = wheelSettings.LateralFriction,
+							LongitudinalFriction = wheelSettings.LongitudinalFriction,
+							LateralGrip = wheelSettings.LateralGrip,
+							LongitudinalGrip = wheelSettings.LongitudinalGrip,
+							WheelRadius = wheelSettings.WheelRadius,
+							DriveTorque = wheelSettings.DriveTorque,
+							BrakeTorque = wheelSettings.BrakeTorque,
+							MaxSpeed = wheelSettings.MaxSpeed,
+						}
+					)
+				end
 				driveForce = groundForward * driveForceMagnitude
 			end
 		end
@@ -470,7 +514,13 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			Load = load,
 			Normal = normal,
 			Material = material,
+			AngularSpeed = wheel.AngularSpeed,
+			SlipRatio = slipRatio,
+			SlipAngle = slipAngle,
 		}
+		if wheelSettings.TireModel == "Slip" then
+			updateVisual(wheel, chassis, wheelSettings, hitDistance, steerValue, deltaTime, true)
+		end
 		wheel.Force.Force = if grounded then normal * (load + bumpForce) + tireForce else Vector3.zero
 
 		if vehicle.DebugEnabled then
@@ -629,6 +679,7 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 			VisualMotor = if visual then visual.Motor else nil,
 			VisualLength = if effectiveWheelSettings.LimitsEnabled then effectiveWheelSettings.MaxLength else effectiveWheelSettings.FreeLength,
 			VisualSpin = 0,
+			AngularSpeed = 0,
 			ParkedHoldPart = nil,
 			ParkedHoldLocalPoint = nil,
 			SmoothedNormal = nil,
@@ -639,6 +690,9 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 				Load = 0,
 				Normal = chassis.CFrame.UpVector,
 				Material = nil,
+				AngularSpeed = 0,
+				SlipRatio = 0,
+				SlipAngle = 0,
 			},
 		})
 	end
@@ -683,7 +737,8 @@ function Simulation.update(update: Types.UpdateData)
 			for index, field in fields do
 				assert(type(index) == "number" and index >= 1 and index % 1 == 0, "ClearOverrides values must be arrays")
 				assert(type(field) == "string", "ClearOverrides field names must be strings")
-				local valid = field == "CastType" or field == "CastRadius" or field == "CastShape" or field == "Steered" or field == "Driven" or field == "Throttle" or field == "Steer" or field == "Brake"
+				local valid = field == "TireModel" or field == "WheelInertia" or field == "PeakSlipRatio" or field == "PeakSlipAngle" or field == "SlideGripRatio" or field == "TireSubsteps"
+					or field == "CastType" or field == "CastRadius" or field == "CastShape" or field == "Steered" or field == "Driven" or field == "Throttle" or field == "Steer" or field == "Brake"
 					or field == "DriveTorque" or field == "BrakeTorque" or field == "MaxSteerAngle" or field == "MaxSpeed"
 					or field == "LateralFriction" or field == "LongitudinalFriction" or field == "Stiffness" or field == "Damping"
 					or field == "FreeLength" or field == "LimitsEnabled" or field == "MinLength" or field == "MaxLength"
