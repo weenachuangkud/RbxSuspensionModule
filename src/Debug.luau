@@ -9,6 +9,7 @@ export type Handles = Types.DebugHandles
 local BLUE = Color3.fromRGB(40, 110, 255)
 local GREEN = Color3.fromRGB(40, 220, 90)
 local PINK = Color3.fromRGB(255, 70, 190)
+local RED = Color3.fromRGB(255, 45, 45)
 local YELLOW = Color3.fromRGB(255, 220, 40)
 
 local function toLocal(chassis: BasePart, frame: CFrame): CFrame
@@ -83,6 +84,7 @@ function Debug.create(chassis: BasePart): Handles
 	local rayLine, rayCone = createArrow(chassis, "SuspensionRay", BLUE)
 	local springLine, springCone = createArrow(chassis, "SuspensionSpring", GREEN)
 	local tireLine, tireCone = createArrow(chassis, "SuspensionTire", PINK)
+	local driveLine, driveCone = createArrow(chassis, "SuspensionDrive", RED)
 	local sphere = createAdornment(chassis, "SphereHandleAdornment", "SuspensionSphere", BLUE)
 	sphere.Radius = 1
 	sphere.Transparency = 0.5
@@ -96,6 +98,8 @@ function Debug.create(chassis: BasePart): Handles
 		SpringCone = springCone,
 		TireLine = tireLine,
 		TireCone = tireCone,
+		DriveLine = driveLine,
+		DriveCone = driveCone,
 		Sphere = sphere,
 		Shape = nil,
 		ShapeSource = nil,
@@ -118,6 +122,7 @@ function Debug.update(
 	castShape: BasePart?,
 	springForce: Vector3,
 	tireForce: Vector3,
+	driveForce: Vector3,
 	forceScale: number,
 	limitsEnabled: boolean,
 	minLength: number,
@@ -171,6 +176,7 @@ function Debug.update(
 
 	updateArrow(chassis, handles.SpringLine, handles.SpringCone, contactPoint, springForce, forceScale)
 	updateArrow(chassis, handles.TireLine, handles.TireCone, contactPoint, tireForce, forceScale)
+	updateArrow(chassis, handles.DriveLine, handles.DriveCone, contactPoint, driveForce, forceScale)
 
 	if limitsEnabled then
 		updateLimit(chassis, handles.MinLimit, origin + down * minLength, up)
@@ -188,6 +194,8 @@ function Debug.destroy(handles: Handles)
 	handles.SpringCone:Destroy()
 	handles.TireLine:Destroy()
 	handles.TireCone:Destroy()
+	handles.DriveLine:Destroy()
+	handles.DriveCone:Destroy()
 	handles.Sphere:Destroy()
 	if handles.Shape then handles.Shape:Destroy() end
 	handles.MinLimit:Destroy()
