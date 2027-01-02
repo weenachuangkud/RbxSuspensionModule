@@ -54,6 +54,7 @@ export type Settings = {
 	MaxSpeed: number,
 	Debug: boolean,
 	DebugForceScale: number,
+	DebugVelocityScale: number,
 	Wheel: WheelModel?,
 	ShowWheel: boolean,
 	VisualWheelOffset: CFrame?,
@@ -130,6 +131,11 @@ export type InternalWheel = {
 	State: WheelState,
 }
 
+export type VelocityDebugHandles = {
+	Line: LineHandleAdornment,
+	Cone: ConeHandleAdornment,
+}
+
 export type InternalVehicle = {
 	Handle: VehicleData,
 	Settings: Settings,
@@ -139,6 +145,7 @@ export type InternalVehicle = {
 	Brake: number,
 	IsActive: boolean,
 	DebugEnabled: boolean,
+	VelocityDebugHandles: VelocityDebugHandles?,
 	ForcesCleared: boolean,
 }
 
