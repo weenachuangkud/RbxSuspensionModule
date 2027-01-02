@@ -88,8 +88,11 @@ function Settings.validateOverride(override: Types.WheelOverride)
 			validateNumber(key .. " override", value, -1, 1)
 		elseif key == "Brake" then
 			validateNumber(key .. " override", value, 0, 1)
-		elseif key == "Stiffness" or key == "Damping" or key == "FreeLength" or key == "MinLength" or key == "MaxLength" or key == "MaxForce" or key == "WheelRadius" or key == "LateralGrip" or key == "LongitudinalGrip" or key == "DriveTorque" or key == "BrakeTorque" or key == "MaxSteerAngle" or key == "MaxSpeed" or key == "LateralFriction" or key == "LongitudinalFriction" or key == "CastRadius" or key == "WheelInertia" or key == "PeakSlipRatio" or key == "PeakSlipAngle" then
+		elseif key == "Stiffness" or key == "Damping" or key == "FreeLength" or key == "MinLength" or key == "MaxLength" or key == "MaxForce" or key == "WheelRadius" or key == "LateralGrip" or key == "LongitudinalGrip" or key == "DriveTorque" or key == "BrakeTorque" or key == "MaxSteerAngle" or key == "MaxSpeed" or key == "LateralFriction" or key == "LongitudinalFriction" or key == "CastRadius" then
 			validateNumber(key .. " override", value, 0)
+		elseif key == "WheelInertia" or key == "PeakSlipRatio" or key == "PeakSlipAngle" then
+			validateNumber(key .. " override", value, 0)
+			assert(value > 0, key .. " override must be positive")
 		elseif key == "SlideGripRatio" then
 			validateNumber(key .. " override", value, 0, 1)
 		elseif key == "TireSubsteps" then
