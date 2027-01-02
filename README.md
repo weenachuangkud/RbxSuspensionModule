@@ -406,7 +406,7 @@ The server checks that steering comes from the current driver and that the value
 
 ## Settings
 
-All of these can also be changed per wheel, except `Debug` and `DebugForceScale`.
+All of these can also be changed per wheel, except `Debug`, `DebugForceScale` and `DebugVelocityScale`.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
