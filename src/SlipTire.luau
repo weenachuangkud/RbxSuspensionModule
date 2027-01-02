@@ -96,19 +96,41 @@ function SlipTire.solve(
 
 	for _ = 1, settings.TireSubsteps do
 		local denominator = math.max(math.abs(forwardSpeed), 4)
-		slipRatio = (angularSpeed * settings.WheelRadius - forwardSpeed) / denominator
 		slipAngle = math.atan2(sidewaysSpeed, denominator)
 
 		local longitudinalGrip = settings.LongitudinalGrip
 		local lateralGrip = settings.LateralGrip
-		local longitudinal = sign(slipRatio) * load * longitudinalGrip * gripCurve(math.abs(slipRatio), settings.PeakSlipRatio, settings.SlideGripRatio)
-		local lateral = -sign(slipAngle) * load * lateralGrip * gripCurve(math.abs(slipAngle), settings.PeakSlipAngle, settings.SlideGripRatio)
+		local inertia = settings.WheelInertia
+		local driveTorque = getDriveTorque(angularSpeed, throttle, isDriven, settings)
+		local maximumForce = load * longitudinalGrip
+		local lowerSpeed = angularSpeed + (driveTorque - maximumForce * settings.WheelRadius) / inertia * substep
+		local upperSpeed = angularSpeed + (driveTorque + maximumForce * settings.WheelRadius) / inertia * substep
 
-		-- The implicit stiffness terms damp the force response at low speed.
-		local longitudinalStiffness = load * longitudinalGrip / (denominator * settings.PeakSlipRatio)
-		local lateralStiffness = load * lateralGrip / (denominator * settings.PeakSlipAngle)
-		longitudinal /= 1 + substep * longitudinalStiffness / mass
-		lateral /= 1 + substep * lateralStiffness / mass
+		local function getLongitudinalForce(wheelSpeed: number): number
+			local slip = (wheelSpeed * settings.WheelRadius - forwardSpeed) / denominator
+			return sign(slip) * maximumForce * gripCurve(math.abs(slip), settings.PeakSlipRatio, settings.SlideGripRatio)
+		end
+
+		local low = lowerSpeed
+		local high = upperSpeed
+		for _ = 1, 20 do
+			local middle = (low + high) * 0.5
+			local force = getLongitudinalForce(middle)
+			local residual = middle - angularSpeed - (driveTorque - force * settings.WheelRadius) / inertia * substep
+			if residual > 0 then
+				high = middle
+			else
+				low = middle
+			end
+		end
+
+		local nextSpeed = (low + high) * 0.5
+		local longitudinal = getLongitudinalForce(nextSpeed)
+		slipRatio = (nextSpeed * settings.WheelRadius - forwardSpeed) / denominator
+
+		local lateral = -sign(slipAngle) * load * lateralGrip * gripCurve(math.abs(slipAngle), settings.PeakSlipAngle, settings.SlideGripRatio)
+		local maximumLateral = math.abs(sidewaysSpeed) * mass / substep
+		lateral = sign(lateral) * math.min(math.abs(lateral), maximumLateral)
 
 		local normalizedLongitudinal = if longitudinalGrip > 0 then longitudinal / (load * longitudinalGrip) else 0
 		local normalizedLateral = if lateralGrip > 0 then lateral / (load * lateralGrip) else 0
@@ -118,10 +140,8 @@ function SlipTire.solve(
 			lateral /= gripMagnitude
 		end
 
-		local driveTorque = getDriveTorque(angularSpeed, throttle, isDriven, settings)
-		local nextSpeed = angularSpeed + (driveTorque - longitudinal * settings.WheelRadius) / settings.WheelInertia * substep
-		local brakeTorque = applyBrake(nextSpeed, brake, settings.WheelInertia, substep, settings)
-		angularSpeed = nextSpeed + brakeTorque / settings.WheelInertia * substep
+		local brakeTorque = applyBrake(nextSpeed, brake, inertia, substep, settings)
+		angularSpeed = nextSpeed + brakeTorque / inertia * substep
 		forwardSpeed += longitudinal / mass * substep
 		sidewaysSpeed += lateral / mass * substep
 
