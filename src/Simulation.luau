@@ -353,7 +353,9 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			result = workspace:Raycast(castOrigin, down * (rayLength + castLift), params)
 		end
 		local hitDistance = if result then result.Distance - castLift else rayLength
-		updateVisual(wheel, chassis, wheelSettings, hitDistance, steerValue, deltaTime)
+		if wheelSettings.TireModel == "Simple" then
+			updateVisual(wheel, chassis, wheelSettings, hitDistance, steerValue, deltaTime)
+		end
 		local currentLength = hitDistance - wheelSettings.WheelRadius
 		local grounded = result ~= nil
 		if not grounded then
