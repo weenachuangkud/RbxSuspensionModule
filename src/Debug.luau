@@ -11,6 +11,7 @@ local GREEN = Color3.fromRGB(40, 220, 90)
 local PINK = Color3.fromRGB(255, 70, 190)
 local RED = Color3.fromRGB(255, 45, 45)
 local YELLOW = Color3.fromRGB(255, 220, 40)
+local WHITE = Color3.new(1, 1, 1)
 
 local function toLocal(chassis: BasePart, frame: CFrame): CFrame
 	return chassis.CFrame:ToObjectSpace(frame)
@@ -78,6 +79,27 @@ end
 local function updateLimit(chassis: BasePart, cylinder: CylinderHandleAdornment, position: Vector3, up: Vector3)
 	cylinder.CFrame = toLocal(chassis, CFrame.lookAlong(position, up, chassis.CFrame.RightVector))
 	cylinder.Visible = true
+end
+
+export type VelocityHandles = Types.VelocityDebugHandles
+
+function Debug.createVelocity(chassis: BasePart): VelocityHandles
+	local line, cone = createArrow(chassis, "SuspensionVelocity", WHITE)
+	return { Line = line, Cone = cone }
+end
+
+function Debug.updateVelocity(handles: VelocityHandles, chassis: BasePart, origin: Vector3, velocity: Vector3, scale: number)
+	if velocity.Magnitude < 0.5 then
+		handles.Line.Visible = false
+		handles.Cone.Visible = false
+		return
+	end
+	updateArrow(chassis, handles.Line, handles.Cone, origin, velocity, scale)
+end
+
+function Debug.destroyVelocity(handles: VelocityHandles)
+	handles.Line:Destroy()
+	handles.Cone:Destroy()
 end
 
 function Debug.create(chassis: BasePart): Handles
