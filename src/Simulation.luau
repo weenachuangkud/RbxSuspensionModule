@@ -690,6 +690,9 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 				Load = 0,
 				Normal = chassis.CFrame.UpVector,
 				Material = nil,
+				AngularSpeed = 0,
+				SlipRatio = 0,
+				SlipAngle = 0,
 			},
 		})
 	end
