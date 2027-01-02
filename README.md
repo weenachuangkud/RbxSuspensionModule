@@ -458,7 +458,7 @@ settings.WheelOverrides = {
 }
 ```
 
-`WheelInertia` can be set per wheel. If it is not set, the module calculates it from the vehicle mass and wheel radius. `WheelState` reports `AngularSpeed` in radians/s, `SlipRatio`, and `SlipAngle` in radians. Airborne wheels keep spinning, brake torque does not reverse wheel spin, and `MaxSpeed` limits drive using wheel speed. The parked hold still works.
+`WheelInertia` can be set per wheel. If it is not set, the module calculates it from the vehicle mass and wheel radius. In Slip mode, `WheelState` reports `AngularSpeed` in radians/s, `SlipRatio`, and `SlipAngle` in radians. These values are zero in Simple mode. Airborne wheels keep spinning, brake torque does not reverse wheel spin, and `MaxSpeed` limits drive using wheel speed. The parked hold still works.
 
 ## Cast types
 
