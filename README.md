@@ -452,9 +452,10 @@ When `Debug = true`, each wheel creates its debug visuals once and updates them 
 - Shape: a see-through blue clone of the cast shape at the contact position.
 - Green: spring force arrow, starting at the contact point.
 - Pink: tire force arrow, starting at the contact point.
+- Red: drive force arrow on grounded driven wheels with nonzero drive, starting at the contact point and following the steered ground-forward direction. It points backward for reverse throttle and is hidden when braking or above `MaxSpeed` cuts the drive.
 - Yellow: small cylinders at the minimum and maximum spring lengths, shown only when `LimitsEnabled = true`.
 
-Force arrow length is the force magnitude divided by `DebugForceScale`. The default is 500 force units per stud. Force arrows are hidden while the wheel is airborne. Debug visuals are destroyed when debugging is disabled. They do not affect suspension physics.
+Force arrow length is the force magnitude divided by `DebugForceScale`. The default is 500 force units per stud. Spring and tire force arrows are hidden while the wheel is airborne. The red drive arrow is shown only while a grounded driven wheel has nonzero drive force; braking and `MaxSpeed` can reduce it to zero. Debug visuals are destroyed when debugging is disabled. They do not affect suspension physics.
 
 ## Multiplayer
 
