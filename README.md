@@ -418,6 +418,12 @@ All of these can also be changed per wheel, except `Debug`, `DebugForceScale` an
 | `MaxLength` | 3 | How far down the wheel can reach |
 | `MaxForce` | no limit | Strongest push from the spring |
 | `WheelRadius` | 1 | Wheel size |
+| `TireModel` | `"Simple"` | Tire behavior: `"Simple"` (current model) or `"Slip"` |
+| `WheelInertia` | calculated | Wheel spin inertia; defaults to `0.5 * massPerWheel * 0.1 * WheelRadius^2` |
+| `PeakSlipRatio` | 0.12 | Slip ratio where forward grip is strongest |
+| `PeakSlipAngle` | 8 degrees | Slip angle where sideways grip is strongest |
+| `SlideGripRatio` | 0.75 | Grip left after the tire passes its peak |
+| `TireSubsteps` | 8 | Smaller tire simulation steps per frame |
 | `Wheel` | nil | A BasePart or Model cloned for each wheel on clients |
 | `ShowWheel` | true | Shows or hides that wheel's visual clone; physics is unchanged |
 | `VisualWheelOffset` | identity | Extra visual-only CFrame offset |
@@ -435,6 +441,24 @@ All of these can also be changed per wheel, except `Debug`, `DebugForceScale` an
 | `Debug` | false | Shows cast and force visualizers (whole vehicle) |
 | `DebugForceScale` | 500 | Force per stud of force-arrow length; lower values draw longer arrows |
 | `DebugVelocityScale` | 5 | Speed in studs/s per stud of velocity-arrow length; must be positive |
+
+## Tire models
+
+`TireModel` is `"Simple"` by default, so existing vehicles keep their current tire behavior. Set it to `"Slip"` to use wheel spin and slip-based tire forces. These settings can also be overridden per wheel.
+
+```lua
+settings.TireModel = "Slip"
+settings.PeakSlipRatio = 0.12
+settings.PeakSlipAngle = math.rad(8)
+settings.SlideGripRatio = 0.75
+settings.TireSubsteps = 8
+
+settings.WheelOverrides = {
+    RL = { WheelInertia = 0.8 },
+}
+```
+
+`WheelInertia` can be set per wheel. If it is not set, the module calculates it from the vehicle mass and wheel radius. `WheelState` reports `AngularSpeed` in radians/s, `SlipRatio`, and `SlipAngle` in radians. Airborne wheels keep spinning, brake torque does not reverse wheel spin, and `MaxSpeed` limits drive using wheel speed. The parked hold still works.
 
 ## Cast types
 
