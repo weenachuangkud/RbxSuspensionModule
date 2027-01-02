@@ -212,12 +212,13 @@ Suspension.Init()
 local function addCar(car)
     if not car:IsA("BasePart") or car.Name ~= "Car" then return end
     if vehicles[car] or pending[car] then return end
-    pending[car] = true
+    local token = {}
+    pending[car] = token
 
     task.spawn(function()
         local settings, wheels = getConfig(car)
-        if car.Parent ~= Workspace or vehicles[car] then
-            pending[car] = nil
+        local seat = car:WaitForChild("DriveSeat")
+        if pending[car] ~= token or car.Parent ~= Workspace or vehicles[car] then
             return
         end
 
@@ -226,7 +227,7 @@ local function addCar(car)
         steerEvent.Parent = car
 
         local vehicle = Suspension.new(settings, car, wheels)
-        vehicles[car] = { Vehicle = vehicle, Seat = car:WaitForChild("DriveSeat") }
+        vehicles[car] = { Vehicle = vehicle, Seat = seat }
         pending[car] = nil
 
         steerEvent.OnServerEvent:Connect(function(player, value)
@@ -301,12 +302,14 @@ Suspension.Init()
 local function addCar(car)
     if not car:IsA("BasePart") or car.Name ~= "Car" then return end
     if vehicles[car] or pending[car] then return end
-    pending[car] = true
+    local token = {}
+    pending[car] = token
 
     task.spawn(function()
         local settings, wheels = getConfig(car)
         for _, wheel in wheels do
             local force = wheel:WaitForChild("SuspensionForce")
+            if pending[car] ~= token then return end
             if not force:IsA("VectorForce") then
                 pending[car] = nil
                 return
@@ -314,8 +317,7 @@ local function addCar(car)
         end
 
         local steerEvent = car:WaitForChild("SteerEvent")
-        if car.Parent ~= Workspace or vehicles[car] then
-            pending[car] = nil
+        if pending[car] ~= token or car.Parent ~= Workspace or vehicles[car] then
             return
         end
 
