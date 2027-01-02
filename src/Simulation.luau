@@ -433,7 +433,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 						WheelRadius = wheelSettings.WheelRadius,
 						DriveTorque = wheelSettings.DriveTorque,
 						BrakeTorque = wheelSettings.BrakeTorque,
-							MaxSpeed = wheelSettings.MaxSpeed,
+						MaxSpeed = wheelSettings.MaxSpeed,
 					}
 				)
 				driveForce = groundForward * driveForceMagnitude
