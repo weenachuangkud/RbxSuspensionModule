@@ -13,6 +13,9 @@ local DEFAULTS: Types.Settings = {
 	MaxLength = 3,
 	MaxForce = math.huge,
 	WheelRadius = 1,
+	Wheel = nil,
+	ShowWheel = true,
+	VisualWheelOffset = CFrame.identity,
 	CastType = "Ray",
 	CastRadius = nil,
 	CastShape = nil,
@@ -25,6 +28,7 @@ local DEFAULTS: Types.Settings = {
 	MaxSteerAngle = 30,
 	MaxSpeed = 80,
 	Debug = false,
+	DebugForceScale = 500,
 	WheelOverrides = {},
 }
 
@@ -64,7 +68,12 @@ function Settings.validateOverride(override: Types.WheelOverride)
 			assert(value == "Ray" or value == "Sphere" or value == "Shape", "CastType override must be Ray, Sphere or Shape")
 		elseif key == "CastShape" then
 			assert(value == nil or (typeof(value) == "Instance" and value:IsA("BasePart") and value.Archivable), "CastShape override must be an Archivable BasePart")
-		elseif key == "Steered" or key == "Driven" or key == "LimitsEnabled" then
+		elseif key == "Wheel" then
+			assert(value == nil or (typeof(value) == "Instance" and (value:IsA("BasePart") or value:IsA("Model")) and value.Archivable), "Wheel override must be an Archivable BasePart or Model")
+			if value and value:IsA("Model") then assert(value.PrimaryPart ~= nil, "Wheel Model must have a PrimaryPart") end
+		elseif key == "VisualWheelOffset" then
+			assert(typeof(value) == "CFrame", "VisualWheelOffset override must be a CFrame")
+		elseif key == "Steered" or key == "Driven" or key == "LimitsEnabled" or key == "ShowWheel" then
 			assert(type(value) == "boolean", key .. " override must be a boolean")
 		elseif key == "Throttle" or key == "Steer" then
 			validateNumber(key .. " override", value, -1, 1)
@@ -87,9 +96,15 @@ function Settings.validate(settings: Types.Settings)
 	validateNumber("CastRadius", settings.CastRadius or settings.WheelRadius, 0, settings.WheelRadius)
 	assert((settings.CastRadius or settings.WheelRadius) > 0, "CastRadius must be positive")
 	assert(settings.CastShape == nil or (typeof(settings.CastShape) == "Instance" and settings.CastShape:IsA("BasePart") and settings.CastShape.Archivable), "CastShape must be an Archivable BasePart")
+	assert(settings.Wheel == nil or (typeof(settings.Wheel) == "Instance" and (settings.Wheel:IsA("BasePart") or settings.Wheel:IsA("Model")) and settings.Wheel.Archivable), "Wheel must be an Archivable BasePart or Model")
+	assert(type(settings.ShowWheel) == "boolean", "ShowWheel must be a boolean")
+	if settings.Wheel and settings.Wheel:IsA("Model") then assert(settings.Wheel.PrimaryPart ~= nil, "Wheel Model must have a PrimaryPart") end
+	assert(settings.VisualWheelOffset == nil or typeof(settings.VisualWheelOffset) == "CFrame", "VisualWheelOffset must be a CFrame")
 	assert(settings.CastType ~= "Shape" or settings.CastShape ~= nil, "CastShape is required when CastType is Shape")
 	assert(type(settings.LimitsEnabled) == "boolean", "LimitsEnabled must be a boolean")
 	assert(type(settings.Debug) == "boolean", "Debug must be a boolean")
+	validateNumber("DebugForceScale", settings.DebugForceScale, 0)
+	assert(settings.DebugForceScale > 0, "DebugForceScale must be greater than zero")
 	assert(type(settings.WheelOverrides) == "table", "WheelOverrides must be a table")
 	assert(settings.MinLength <= settings.MaxLength, "MinLength cannot exceed MaxLength")
 

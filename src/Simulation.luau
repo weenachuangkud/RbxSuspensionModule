@@ -5,6 +5,7 @@ local Spring = require(script.Parent.Spring)
 local Tire = require(script.Parent.Tire)
 local Debug = require(script.Parent.Debug)
 local SettingsModule = require(script.Parent.Settings)
+local Motor6DCache = require(script.Parent.Motor6DCache)
 local Types = require(script.Parent.Types)
 
 type InternalVehicle = Types.InternalVehicle
@@ -21,6 +22,96 @@ local function getWheelSettings(settings: Types.Settings, override: Types.WheelO
 		(merged :: any)[key] = value
 	end
 	return merged
+end
+
+local function getVisualMainPart(wheel: Types.WheelModel): BasePart
+	if wheel:IsA("BasePart") then return wheel end
+	assert(wheel.PrimaryPart ~= nil, "Wheel Model must have a PrimaryPart")
+	return wheel.PrimaryPart
+end
+
+local function validateVisualSource(wheel: Types.WheelModel?)
+	if wheel == nil then return end
+	assert(typeof(wheel) == "Instance" and (wheel:IsA("BasePart") or wheel:IsA("Model")), "Wheel must be a BasePart or Model")
+	assert(wheel.Archivable, "Wheel must be Archivable")
+	getVisualMainPart(wheel)
+	for _, descendant in wheel:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			assert(descendant.Archivable, "every BasePart inside Wheel must be Archivable")
+		end
+	end
+end
+
+local function createVisual(chassis: BasePart, attachment: Attachment, name: string, source: Types.WheelModel): (Types.WheelModel, BasePart, Motor6D)
+	local clone = source:Clone() :: Types.WheelModel
+	local mainPart = getVisualMainPart(clone)
+	for _, descendant in clone:GetDescendants() do
+		if descendant:IsA("JointInstance") or descendant:IsA("WeldConstraint") then
+			descendant:Destroy()
+		end
+	end
+	local parts: { BasePart } = {}
+	if clone:IsA("BasePart") then table.insert(parts, clone) end
+	for _, descendant in clone:GetDescendants() do
+		if descendant:IsA("BasePart") then table.insert(parts, descendant) end
+	end
+	for _, part in parts do
+		part.Anchored = false
+		part.Massless = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		if part ~= mainPart then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = mainPart
+			weld.Part1 = part
+			weld.Parent = mainPart
+		end
+	end
+
+	local motor = Motor6DCache.Get()
+	clone.Name = name
+	clone.Parent = Motor6DCache.WheelFolder
+	motor.Name = "WheelVisualMotor_" .. name
+	motor.Part0 = chassis
+	motor.Part1 = mainPart
+	motor.C0 = attachment.CFrame
+	motor.C1 = CFrame.identity
+	return clone, mainPart, motor
+end
+
+local function removeVisual(wheel: InternalWheel)
+	if wheel.VisualMotor then
+		Motor6DCache.Return(wheel.VisualMotor)
+		wheel.VisualMotor = nil
+	end
+	if wheel.VisualClone then
+		if wheel.VisualClone.Parent then
+			wheel.VisualClone:Destroy()
+		end
+		wheel.VisualClone = nil
+	end
+	wheel.VisualMainPart = nil
+end
+
+local function updateVisual(wheel: InternalWheel, chassis: BasePart, wheelSettings: Types.Settings, hitDistance: number, steerValue: number, deltaTime: number)
+	local motor = wheel.VisualMotor
+	if not motor or not motor.Parent or not wheel.VisualClone or not wheel.VisualClone.Parent then return end
+	local radius = wheelSettings.WheelRadius
+	local lengthLimit = if wheelSettings.LimitsEnabled then wheelSettings.MaxLength else wheelSettings.FreeLength
+	local targetLength = math.clamp(hitDistance - radius, 0, lengthLimit)
+	wheel.VisualLength += (targetLength - wheel.VisualLength) * (1 - math.exp(-18 * deltaTime))
+
+	local steerAngle = if wheel.Override.Steered == true then -steerValue * math.rad(wheelSettings.MaxSteerAngle) else 0
+	local up = chassis.CFrame.UpVector
+	local forward = CFrame.fromAxisAngle(up, steerAngle):VectorToWorldSpace(chassis.CFrame.LookVector)
+	local groundSpeed = chassis:GetVelocityAtPosition(wheel.Attachment.WorldPosition):Dot(forward)
+	wheel.VisualSpin += -groundSpeed / radius * deltaTime
+
+	motor.Transform = CFrame.new(0, -wheel.VisualLength, 0)
+		* CFrame.Angles(0, steerAngle, 0)
+		* CFrame.Angles(wheel.VisualSpin, 0, 0)
+		* (wheelSettings.VisualWheelOffset or CFrame.identity)
 end
 
 local function getRaycastParams(chassis: BasePart, extraExcluded: Instance?): RaycastParams
@@ -55,11 +146,20 @@ end
 
 
 local function clearDebug(wheel: InternalWheel)
-	if wheel.DebugHandles then Debug.destroy(wheel.DebugHandles); wheel.DebugHandles = nil end
+	if wheel.DebugHandles then
+		pcall(Debug.destroy, wheel.DebugHandles)
+		wheel.DebugHandles = nil
+	end
 end
 
 local function clearCastShape(wheel: InternalWheel)
-	if wheel.CastShapePart then wheel.CastShapePart:Destroy(); wheel.CastShapePart = nil; wheel.CastShapeSource = nil end
+	if wheel.CastShapePart then
+		pcall(function()
+			wheel.CastShapePart:Destroy()
+		end)
+		wheel.CastShapePart = nil
+		wheel.CastShapeSource = nil
+	end
 end
 
 local function clearParkedHold(wheel: InternalWheel)
@@ -89,6 +189,32 @@ local function getCastShape(wheel: InternalWheel, source: BasePart): BasePart
 	clone.Parent = workspace
 	wheel.CastShapePart = clone; wheel.CastShapeSource = source
 	return clone
+end
+
+local function getVisualCastResult(wheel: InternalWheel, chassis: BasePart, wheelSettings: Types.Settings, params: RaycastParams, steerValue: number): (RaycastResult?, number)
+	local origin = wheel.Attachment.WorldPosition
+	local up = chassis.CFrame.UpVector
+	local down = -up
+	local radius = wheelSettings.WheelRadius
+	local castLift = radius
+	local lengthLimit = if wheelSettings.LimitsEnabled then wheelSettings.MaxLength else wheelSettings.FreeLength
+	local rayLength = radius + lengthLimit
+	local result: RaycastResult?
+	if wheelSettings.CastType == "Sphere" then
+		local castRadius = wheelSettings.CastRadius or radius
+		result = workspace:Spherecast(origin + up * (castRadius + castLift), castRadius, down * (rayLength + castLift), params)
+	elseif wheelSettings.CastType == "Shape" then
+		local source = wheelSettings.CastShape :: BasePart
+		local steerAngle = if wheel.Override.Steered == true then -steerValue * math.rad(wheelSettings.MaxSteerAngle) else 0
+		local frame = getShapeFrame(origin, chassis, steerAngle)
+		local extent = getShapeExtent(source, frame, up)
+		local castShape = getCastShape(wheel, source)
+		castShape.CFrame = frame + up * (extent + castLift)
+		result = workspace:Shapecast(castShape, down * (rayLength + castLift), getRaycastParams(chassis, source))
+	else
+		result = workspace:Raycast(origin + up * castLift, down * (rayLength + castLift), params)
+	end
+	return result, if result then result.Distance - castLift else rayLength
 end
 
 local function getParkedHoldForce(
@@ -129,13 +255,22 @@ end
 local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 	local chassis = vehicle.Handle.Chassis
 	if not chassis.Parent then
+		Simulation.destroy(vehicle.Handle.ID)
 		return
 	end
 
+	local settings = vehicle.Settings
+	local params = getRaycastParams(chassis)
 	if not vehicle.IsActive then
 		for _, wheel in vehicle.Wheels do
 			clearParkedHold(wheel)
 			clearDebug(wheel)
+			if wheel.Attachment.Parent and wheel.VisualMotor and wheel.VisualClone and wheel.VisualClone.Parent then
+				local wheelSettings = getWheelSettings(settings, wheel.Override)
+				local steerValue = if wheel.Override.Steer ~= nil then wheel.Override.Steer else vehicle.Steer
+				local _, hitDistance = getVisualCastResult(wheel, chassis, wheelSettings, params, steerValue)
+				updateVisual(wheel, chassis, wheelSettings, hitDistance, steerValue, deltaTime)
+			end
 		end
 		if not vehicle.ForcesCleared then
 			for _, wheel in vehicle.Wheels do
@@ -147,8 +282,6 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 	end
 	vehicle.ForcesCleared = false
 
-	local settings = vehicle.Settings
-	local params = getRaycastParams(chassis)
 	local up = chassis.CFrame.UpVector
 	local down = -up
 	local massPerWheel = chassis.AssemblyMass / math.max(#vehicle.Wheels, 1)
@@ -170,25 +303,27 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 		local castRadius = wheelSettings.CastRadius or wheelSettings.WheelRadius
 		local steerValue = if wheel.Override.Steer ~= nil then wheel.Override.Steer else vehicle.Steer
 		local steerAngle = if wheel.Override.Steered == true then -steerValue * math.rad(wheelSettings.MaxSteerAngle) else 0
-		local castOrigin = origin
+		local castLift = wheelSettings.WheelRadius
+		local castOrigin = origin + up * castLift
 		local shapeFrame: CFrame? = nil
 		local result: RaycastResult?
 		if castType == "Sphere" then
-			castOrigin = origin + up * castRadius
-			result = workspace:Spherecast(castOrigin, castRadius, down * rayLength, params)
+			castOrigin = origin + up * (castRadius + castLift)
+			result = workspace:Spherecast(castOrigin, castRadius, down * (rayLength + castLift), params)
 		elseif castType == "Shape" then
 			local source = wheelSettings.CastShape :: BasePart
 			local frame = getShapeFrame(origin, chassis, steerAngle)
 			local extent = getShapeExtent(source, frame, up)
 			shapeFrame = frame + up * extent
 			local castShape = getCastShape(wheel, source)
-			castShape.CFrame = shapeFrame
-			result = workspace:Shapecast(castShape, down * rayLength, getRaycastParams(chassis, source))
+			castShape.CFrame = shapeFrame + up * castLift
+			result = workspace:Shapecast(castShape, down * (rayLength + castLift), getRaycastParams(chassis, source))
 		else
 			clearCastShape(wheel)
-			result = workspace:Raycast(origin, down * rayLength, params)
+			result = workspace:Raycast(castOrigin, down * (rayLength + castLift), params)
 		end
-		local hitDistance = if result then result.Distance else rayLength
+		local hitDistance = if result then result.Distance - castLift else rayLength
+		updateVisual(wheel, chassis, wheelSettings, hitDistance, steerValue, deltaTime)
 		local currentLength = hitDistance - wheelSettings.WheelRadius
 		local grounded = result ~= nil
 		if not grounded then
@@ -214,6 +349,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 		local throttle = if wheelThrottle ~= nil then wheelThrottle else vehicle.Throttle
 		local brake = if wheelBrake ~= nil then wheelBrake else vehicle.Brake
 		local load = 0
+		local bumpForce = 0
 		local tireForce = Vector3.zero
 		if grounded then
 			load = Spring.solve(currentLength, verticalSpeed, {
@@ -225,7 +361,8 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 
 			if wheelSettings.LimitsEnabled and currentLength < wheelSettings.MinLength then
 				local compressionSpeed = math.max(-verticalSpeed, 0)
-				load += compressionSpeed * massPerWheel / math.max(deltaTime, 1 / 240)
+				bumpForce = compressionSpeed * massPerWheel * 0.2 / math.max(deltaTime, 1 / 240)
+				bumpForce = math.min(bumpForce, massPerWheel * workspace.Gravity * 4)
 			end
 
 			local hitResult = result :: RaycastResult
@@ -308,20 +445,30 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			Normal = normal,
 			Material = material,
 		}
-		wheel.Force.Force = if grounded then normal * load + tireForce else Vector3.zero
+		wheel.Force.Force = if grounded then normal * (load + bumpForce) + tireForce else Vector3.zero
 
 		if vehicle.DebugEnabled then
 			local handles = getDebugHandles(vehicle, wheel)
-			local castEnd = castOrigin + down * hitDistance
-			Debug.updateRay(handles, chassis, origin, origin + down * rayLength)
-			if castType == "Sphere" then
-				Debug.updateSphere(handles, chassis, castEnd, castRadius)
-			elseif castType == "Shape" then
-				Debug.updateShape(handles, chassis, wheelSettings.CastShape :: BasePart, (shapeFrame :: CFrame) + down * hitDistance)
-			else
-				if handles.Sphere then handles.Sphere:Destroy(); handles.Sphere = nil end
-				if handles.Shape then handles.Shape:Destroy(); handles.Shape = nil end
-			end
+			Debug.update(
+				handles,
+				chassis,
+				castType,
+				origin,
+				up,
+				down,
+				hitDistance,
+				castLift,
+				castRadius,
+				shapeFrame,
+				if castType == "Shape" then wheelSettings.CastShape else nil,
+				normal * load,
+				tireForce,
+				settings.DebugForceScale,
+				wheelSettings.LimitsEnabled,
+				wheelSettings.MinLength,
+				wheelSettings.MaxLength,
+				currentLength
+			)
 		elseif wheel.DebugHandles then
 			clearDebug(wheel)
 		end
@@ -353,7 +500,8 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 	assert(typeof(chassis) == "Instance" and chassis:IsA("BasePart"), "chassis must be a BasePart")
 	assert(type(wheels) == "table" and #wheels > 0, "at least one wheel Attachment is required")
 
-	local preparedWheels: { { Attachment: Attachment, Name: string, Override: Types.WheelOverride } } = {}
+	local isClient = RunService:IsClient()
+	local preparedWheels: { { Attachment: Attachment, Name: string, Override: Types.WheelOverride, VisualSource: Types.WheelModel? } } = {}
 	local seenAttachments: { [Attachment]: boolean } = {}
 	for _, wheelInput in wheels do
 		local attachment: Attachment
@@ -367,27 +515,50 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 			assert(type(wheelInput) == "table", "each wheel must be an Attachment or wheel config")
 			local wheelConfig = wheelInput :: { Attachment: Attachment, Name: string? }
 			assert(typeof(wheelConfig.Attachment) == "Instance" and wheelConfig.Attachment:IsA("Attachment"), "wheel config Attachment must be an Attachment")
-			assert(wheelConfig.Name == nil or type(wheelConfig.Name) == "string", "wheel config Name must be a string")
+			assert(wheelConfig.Name == nil or (type(wheelConfig.Name) == "string" and wheelConfig.Name ~= ""), "wheel config Name must be a non-empty string")
 			attachment = wheelConfig.Attachment
 			wheelName = wheelConfig.Name or attachment.Name
 		end
 
+		assert(attachment:IsDescendantOf(chassis), "wheel Attachment must be inside the chassis")
 		assert(not seenAttachments[attachment], "the same wheel Attachment cannot be listed more than once")
 		seenAttachments[attachment] = true
 
 		local override = settings.WheelOverrides[wheelName] or {}
+		local visualSource = if isClient and (override.ShowWheel == nil and settings.ShowWheel or override.ShowWheel == true) then (override.Wheel or settings.Wheel) else nil
+		validateVisualSource(visualSource)
 		table.insert(preparedWheels, {
 			Attachment = attachment,
 			Name = wheelName,
 			Override = table.clone(override),
+			VisualSource = visualSource,
 		})
 	end
 
+	-- Build all visual clones before creating or changing any suspension forces.
+	local stagedVisuals: { { Clone: Types.WheelModel, MainPart: BasePart, Motor: Motor6D } } = {}
+	local success, failure = pcall(function()
+		if isClient then
+			for _, prepared in preparedWheels do
+				if prepared.VisualSource then
+					local clone, mainPart, motor = createVisual(chassis, prepared.Attachment, prepared.Name, prepared.VisualSource)
+					table.insert(stagedVisuals, { Clone = clone, MainPart = mainPart, Motor = motor })
+				else
+					table.insert(stagedVisuals, { Clone = nil :: any, MainPart = nil :: any, Motor = nil :: any })
+				end
+			end
+		end
+	end)
+	if not success then
+		for _, visual in stagedVisuals do
+			if visual.Motor then Motor6DCache.Return(visual.Motor) end
+			if visual.Clone then visual.Clone:Destroy() end
+		end
+		error(failure, 0)
+	end
+
 	nextId += 1
-	local handle: Types.VehicleData = {
-		ID = nextId,
-		Chassis = chassis,
-	}
+	local handle: Types.VehicleData = { ID = nextId, Chassis = chassis }
 	local vehicle: InternalVehicle = {
 		Handle = handle,
 		Settings = SettingsModule.copy(settings),
@@ -400,7 +571,7 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 		ForcesCleared = false,
 	}
 
-	for _, preparedWheel in preparedWheels do
+	for index, preparedWheel in preparedWheels do
 		local attachment = preparedWheel.Attachment
 		local namedForce = attachment:FindFirstChild("SuspensionForce")
 		local force: VectorForce? = if namedForce and namedForce:IsA("VectorForce") then namedForce else nil
@@ -414,6 +585,8 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 		force.Attachment0 = attachment
 		force.RelativeTo = Enum.ActuatorRelativeTo.World
 		force.ApplyAtCenterOfMass = false
+		local visual = if isClient then stagedVisuals[index] else nil
+		local effectiveWheelSettings = getWheelSettings(settings, preparedWheel.Override)
 		table.insert(vehicle.Wheels, {
 			Attachment = attachment,
 			Force = force,
@@ -422,6 +595,15 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 			Override = preparedWheel.Override,
 			CastShapePart = nil,
 			CastShapeSource = nil,
+			DebugHandles = nil,
+			VisualClone = if visual then visual.Clone else nil,
+			VisualMainPart = if visual then visual.MainPart else nil,
+			VisualMotor = if visual then visual.Motor else nil,
+			VisualLength = if effectiveWheelSettings.LimitsEnabled then effectiveWheelSettings.MaxLength else effectiveWheelSettings.FreeLength,
+			VisualSpin = 0,
+			ParkedHoldPart = nil,
+			ParkedHoldLocalPoint = nil,
+			SmoothedNormal = nil,
 			State = {
 				Name = preparedWheel.Name,
 				Grounded = false,
@@ -477,7 +659,7 @@ function Simulation.update(update: Types.UpdateData)
 					or field == "DriveTorque" or field == "BrakeTorque" or field == "MaxSteerAngle" or field == "MaxSpeed"
 					or field == "LateralFriction" or field == "LongitudinalFriction" or field == "Stiffness" or field == "Damping"
 					or field == "FreeLength" or field == "LimitsEnabled" or field == "MinLength" or field == "MaxLength"
-					or field == "MaxForce" or field == "WheelRadius" or field == "LateralGrip" or field == "LongitudinalGrip"
+					or field == "MaxForce" or field == "WheelRadius" or field == "LateralGrip" or field == "LongitudinalGrip" or field == "Wheel" or field == "ShowWheel" or field == "VisualWheelOffset"
 				assert(valid, "Unknown wheel override field: " .. field)
 				fieldCount += 1
 			end
@@ -490,7 +672,7 @@ function Simulation.update(update: Types.UpdateData)
 		return
 	end
 
-	local stagedOverrides: { { Wheel: InternalWheel, Override: Types.WheelOverride } } = {}
+	local stagedOverrides: { { Wheel: InternalWheel, Override: Types.WheelOverride, VisualSource: Types.WheelModel? } } = {}
 	for _, wheel in vehicle.Wheels do
 		local merged = table.clone(wheel.Override)
 		local clearFields = if update.ClearOverrides then update.ClearOverrides[wheel.Name] else nil
@@ -512,13 +694,44 @@ function Simulation.update(update: Types.UpdateData)
 		local effectiveCastType = merged.CastType or vehicle.Settings.CastType
 		local effectiveCastShape = merged.CastShape or vehicle.Settings.CastShape
 		assert(effectiveCastType ~= "Shape" or effectiveCastShape ~= nil, "CastShape is required when CastType is Shape")
+		local showWheel = if merged.ShowWheel ~= nil then merged.ShowWheel else vehicle.Settings.ShowWheel
+		local visualSource = if RunService:IsClient() and showWheel then (merged.Wheel or vehicle.Settings.Wheel) else nil
+		validateVisualSource(visualSource)
 		local minLength = merged.MinLength or vehicle.Settings.MinLength
 		local maxLength = merged.MaxLength or vehicle.Settings.MaxLength
 		assert(minLength <= maxLength, "MinLength override cannot exceed MaxLength")
 		table.insert(stagedOverrides, {
 			Wheel = wheel,
 			Override = merged,
+			VisualSource = visualSource,
 		})
+	end
+
+	local stagedVisuals: { [InternalWheel]: { Clone: Types.WheelModel?, MainPart: BasePart?, Motor: Motor6D? } } = {}
+	local visualSuccess, visualFailure = pcall(function()
+		if RunService:IsClient() then
+			for _, staged in stagedOverrides do
+				local oldShowWheel = if staged.Wheel.Override.ShowWheel ~= nil then staged.Wheel.Override.ShowWheel else vehicle.Settings.ShowWheel
+				local oldSource = if oldShowWheel then (staged.Wheel.Override.Wheel or vehicle.Settings.Wheel) else nil
+				if oldSource ~= staged.VisualSource then
+					local replacement: { Clone: Types.WheelModel?, MainPart: BasePart?, Motor: Motor6D? } = { Clone = nil, MainPart = nil, Motor = nil }
+					if staged.VisualSource then
+						local clone, mainPart, motor = createVisual(vehicle.Handle.Chassis, staged.Wheel.Attachment, staged.Wheel.Name, staged.VisualSource)
+						replacement.Clone = clone
+						replacement.MainPart = mainPart
+						replacement.Motor = motor
+					end
+					stagedVisuals[staged.Wheel] = replacement
+				end
+			end
+		end
+	end)
+	if not visualSuccess then
+		for _, visual in stagedVisuals do
+			if visual.Motor then Motor6DCache.Return(visual.Motor) end
+			if visual.Clone then visual.Clone:Destroy() end
+		end
+		error(visualFailure, 0)
 	end
 
 	if update.Throttle ~= nil then
@@ -549,6 +762,16 @@ function Simulation.update(update: Types.UpdateData)
 		if oldType ~= newType or oldShape ~= newShape then clearDebug(staged.Wheel) end
 		if newType ~= "Shape" or oldShape ~= newShape then clearCastShape(staged.Wheel) end
 		staged.Wheel.Override = staged.Override
+		local replacement = stagedVisuals[staged.Wheel]
+		if replacement then
+			removeVisual(staged.Wheel)
+			staged.Wheel.VisualClone = replacement.Clone
+			staged.Wheel.VisualMainPart = replacement.MainPart
+			staged.Wheel.VisualMotor = replacement.Motor
+			local effectiveSettings = getWheelSettings(vehicle.Settings, staged.Wheel.Override)
+			staged.Wheel.VisualLength = if effectiveSettings.LimitsEnabled then effectiveSettings.MaxLength else effectiveSettings.FreeLength
+			staged.Wheel.VisualSpin = 0
+		end
 	end
 	if update.Debug == false then
 		for _, wheel in vehicle.Wheels do clearDebug(wheel) end
@@ -575,12 +798,17 @@ function Simulation.destroy(id: number)
 	end
 	vehicles[id] = nil
 	for _, wheel in vehicle.Wheels do
-		wheel.Force.Force = Vector3.zero
-		if wheel.OwnsForce then
-			wheel.Force:Destroy()
+		if wheel.Force.Parent then
+			pcall(function()
+				wheel.Force.Force = Vector3.zero
+			end)
+			if wheel.OwnsForce and wheel.Force.Parent then
+				wheel.Force:Destroy()
+			end
 		end
 		clearDebug(wheel)
 		clearCastShape(wheel)
+		removeVisual(wheel)
 	end
 end
 

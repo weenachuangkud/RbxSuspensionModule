@@ -1,5 +1,7 @@
 --!strict
 
+export type WheelModel = BasePart | Model
+
 export type WheelOverride = {
 	CastType: ("Ray" | "Sphere" | "Shape")?,
 	CastRadius: number?,
@@ -25,6 +27,9 @@ export type WheelOverride = {
 	WheelRadius: number?,
 	LateralGrip: number?,
 	LongitudinalGrip: number?,
+	Wheel: WheelModel?,
+	ShowWheel: boolean?,
+	VisualWheelOffset: CFrame?,
 }
 
 export type Settings = {
@@ -48,6 +53,10 @@ export type Settings = {
 	MaxSteerAngle: number,
 	MaxSpeed: number,
 	Debug: boolean,
+	DebugForceScale: number,
+	Wheel: WheelModel?,
+	ShowWheel: boolean,
+	VisualWheelOffset: CFrame?,
 	WheelOverrides: { [string]: WheelOverride },
 }
 
@@ -86,10 +95,17 @@ export type WheelState = {
 }
 
 export type DebugHandles = {
-	Ray: LineHandleAdornment,
-	Sphere: SphereHandleAdornment?,
+	RayLine: LineHandleAdornment,
+	RayCone: ConeHandleAdornment,
+	SpringLine: LineHandleAdornment,
+	SpringCone: ConeHandleAdornment,
+	TireLine: LineHandleAdornment,
+	TireCone: ConeHandleAdornment,
+	Sphere: SphereHandleAdornment,
 	Shape: BasePart?,
 	ShapeSource: BasePart?,
+	MinLimit: CylinderHandleAdornment,
+	MaxLimit: CylinderHandleAdornment,
 }
 
 export type InternalWheel = {
@@ -104,6 +120,11 @@ export type InternalWheel = {
 	CastShapePart: BasePart?,
 	CastShapeSource: BasePart?,
 	DebugHandles: DebugHandles?,
+	VisualClone: WheelModel?,
+	VisualMainPart: BasePart?,
+	VisualMotor: Motor6D?,
+	VisualLength: number,
+	VisualSpin: number,
 	State: WheelState,
 }
 
