@@ -374,6 +374,8 @@ RunService.PreSimulation:Connect(function()
         local steer = car:GetAttribute("Steer") or 0
         if seat then
             steer = seat.SteerFloat
+        end
+        if isDriver and seat then
             local speed = car.AssemblyLinearVelocity:Dot(car.CFrame.LookVector)
             if throttle == 0 then
                 brake = if math.abs(speed) < 8 then 1 else 0.35
