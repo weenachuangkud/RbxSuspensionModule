@@ -129,7 +129,7 @@ function SlipTire.solve(
 		slipRatio = (nextSpeed * settings.WheelRadius - forwardSpeed) / denominator
 
 		local lateral = -sign(slipAngle) * load * lateralGrip * gripCurve(math.abs(slipAngle), settings.PeakSlipAngle, settings.SlideGripRatio)
-		local maximumLateral = math.abs(sidewaysSpeed) * mass / substep
+		local maximumLateral = math.abs(sidewaysSpeed) * mass * 0.3 / deltaTime
 		lateral = sign(lateral) * math.min(math.abs(lateral), maximumLateral)
 
 		local normalizedLongitudinal = if longitudinalGrip > 0 then longitudinal / (load * longitudinalGrip) else 0
