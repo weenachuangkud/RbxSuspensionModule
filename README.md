@@ -406,7 +406,7 @@ The server checks that steering comes from the current driver and that the value
 
 ## Settings
 
-All of these can also be changed per wheel, except `Debug` and `DebugForceScale`.
+All of these can also be changed per wheel, except `Debug`, `DebugForceScale` and `DebugVelocityScale`.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -433,7 +433,8 @@ All of these can also be changed per wheel, except `Debug` and `DebugForceScale`
 | `MaxSteerAngle` | 30 | Turning angle in degrees |
 | `MaxSpeed` | 80 | Engine stops pushing above this speed |
 | `Debug` | false | Shows cast and force visualizers (whole vehicle) |
-| `DebugForceScale` | 500 | Force per stud of arrow length; lower values draw longer arrows |
+| `DebugForceScale` | 500 | Force per stud of force-arrow length; lower values draw longer arrows |
+| `DebugVelocityScale` | 5 | Speed in studs/s per stud of velocity-arrow length; must be positive |
 
 ## Cast types
 
@@ -456,7 +457,8 @@ All cast types use the same suspension length on flat ground.
 
 ## Debug
 
-When `Debug = true`, each wheel creates its debug visuals once and updates them every simulation step. All adornments use `AlwaysOnTop = true`:
+When `Debug = true`, the vehicle shows one white velocity arrow and each wheel creates its debug visuals once and updates them every simulation step. All adornments use `AlwaysOnTop = true`:
+- White: one velocity arrow from the chassis center of mass, pointing along `AssemblyLinearVelocity`. It is hidden below 0.5 studs/s. Its length is speed divided by `DebugVelocityScale`.
 - Ray: a blue arrow from the wheel origin to the contact point.
 - Sphere: a see-through blue sphere showing the cast radius and contact position.
 - Shape: a see-through blue clone of the cast shape at the contact position.
@@ -465,7 +467,7 @@ When `Debug = true`, each wheel creates its debug visuals once and updates them 
 - Red: drive force arrow on grounded driven wheels with nonzero drive, starting at the contact point and following the steered ground-forward direction. It points backward for reverse throttle and is hidden when braking or above `MaxSpeed` cuts the drive.
 - Yellow: small cylinders at the minimum and maximum spring lengths, shown only when `LimitsEnabled = true`.
 
-Force arrow length is the force magnitude divided by `DebugForceScale`. The default is 500 force units per stud. Spring and tire force arrows are hidden while the wheel is airborne. The red drive arrow is shown only while a grounded driven wheel has nonzero drive force; braking and `MaxSpeed` can reduce it to zero. Debug visuals are destroyed when debugging is disabled. They do not affect suspension physics.
+Force arrow length is the force magnitude divided by `DebugForceScale`. The default is 500 force units per stud. Spring and tire force arrows are hidden while the wheel is airborne. The red drive arrow is shown only while a grounded driven wheel has nonzero drive force; braking and `MaxSpeed` can reduce it to zero. The white velocity arrow is shown only while the vehicle is active and debugging is enabled. Debug visuals are destroyed when debugging is disabled, when the vehicle becomes inactive, or when the vehicle is destroyed. They do not affect suspension physics.
 
 ## Multiplayer
 

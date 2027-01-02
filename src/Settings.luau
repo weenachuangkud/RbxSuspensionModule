@@ -29,6 +29,7 @@ local DEFAULTS: Types.Settings = {
 	MaxSpeed = 80,
 	Debug = false,
 	DebugForceScale = 500,
+	DebugVelocityScale = 5,
 	WheelOverrides = {},
 }
 
@@ -105,6 +106,8 @@ function Settings.validate(settings: Types.Settings)
 	assert(type(settings.Debug) == "boolean", "Debug must be a boolean")
 	validateNumber("DebugForceScale", settings.DebugForceScale, 0)
 	assert(settings.DebugForceScale > 0, "DebugForceScale must be greater than zero")
+	validateNumber("DebugVelocityScale", settings.DebugVelocityScale, 0)
+	assert(settings.DebugVelocityScale > 0, "DebugVelocityScale must be greater than zero")
 	assert(type(settings.WheelOverrides) == "table", "WheelOverrides must be a table")
 	assert(settings.MinLength <= settings.MaxLength, "MinLength cannot exceed MaxLength")
 
