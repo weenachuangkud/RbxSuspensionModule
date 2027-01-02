@@ -145,6 +145,23 @@ local function getDebugHandles(vehicle: InternalVehicle, wheel: InternalWheel): 
 end
 
 
+local function clearVelocityDebug(vehicle: InternalVehicle)
+	if vehicle.VelocityDebugHandles then
+		pcall(Debug.destroyVelocity, vehicle.VelocityDebugHandles)
+		vehicle.VelocityDebugHandles = nil
+	end
+end
+
+local function updateVelocityDebug(vehicle: InternalVehicle)
+	local chassis = vehicle.Handle.Chassis
+	local handles = vehicle.VelocityDebugHandles
+	if not handles then
+		handles = Debug.createVelocity(chassis)
+		vehicle.VelocityDebugHandles = handles
+	end
+	Debug.updateVelocity(handles, chassis, chassis.AssemblyCenterOfMass, chassis.AssemblyLinearVelocity, vehicle.Settings.DebugVelocityScale)
+end
+
 local function clearDebug(wheel: InternalWheel)
 	if wheel.DebugHandles then
 		pcall(Debug.destroy, wheel.DebugHandles)
@@ -262,6 +279,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 	local settings = vehicle.Settings
 	local params = getRaycastParams(chassis)
 	if not vehicle.IsActive then
+		clearVelocityDebug(vehicle)
 		for _, wheel in vehicle.Wheels do
 			clearParkedHold(wheel)
 			clearDebug(wheel)
@@ -281,6 +299,11 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 		return
 	end
 	vehicle.ForcesCleared = false
+	if vehicle.DebugEnabled then
+		updateVelocityDebug(vehicle)
+	else
+		clearVelocityDebug(vehicle)
+	end
 
 	local up = chassis.CFrame.UpVector
 	local down = -up
@@ -572,6 +595,7 @@ function Simulation.create(settings: Types.Settings, chassis: BasePart, wheels: 
 		Brake = 0,
 		IsActive = true,
 		DebugEnabled = settings.Debug,
+		VelocityDebugHandles = nil,
 		ForcesCleared = false,
 	}
 
@@ -757,6 +781,12 @@ function Simulation.update(update: Types.UpdateData)
 	end
 	if update.Debug ~= nil then
 		vehicle.DebugEnabled = update.Debug
+		if not update.Debug then
+			clearVelocityDebug(vehicle)
+		end
+	end
+	if update.IsActive == false then
+		clearVelocityDebug(vehicle)
 	end
 	for _, staged in stagedOverrides do
 		local oldType = staged.Wheel.Override.CastType or vehicle.Settings.CastType
@@ -801,6 +831,7 @@ function Simulation.destroy(id: number)
 		return
 	end
 	vehicles[id] = nil
+	clearVelocityDebug(vehicle)
 	for _, wheel in vehicle.Wheels do
 		if wheel.Force.Parent then
 			pcall(function()
