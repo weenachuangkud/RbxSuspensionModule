@@ -59,8 +59,9 @@ function SlipTire.spin(
 ): number
 	local inertia = settings.WheelInertia
 	local driveTorque = getDriveTorque(angularSpeed, throttle, driven, settings)
-	local brakeTorque = applyBrake(angularSpeed, brake, inertia, deltaTime, settings)
-	return angularSpeed + (driveTorque + brakeTorque) / inertia * deltaTime
+	local nextSpeed = angularSpeed + driveTorque / inertia * deltaTime
+	local brakeTorque = applyBrake(nextSpeed, brake, inertia, deltaTime, settings)
+	return nextSpeed + brakeTorque / inertia * deltaTime
 end
 
 function SlipTire.solve(
@@ -118,8 +119,9 @@ function SlipTire.solve(
 		end
 
 		local driveTorque = getDriveTorque(angularSpeed, throttle, isDriven, settings)
-		local brakeTorque = applyBrake(angularSpeed, brake, settings.WheelInertia, substep, settings)
-		angularSpeed += (driveTorque + brakeTorque - longitudinal * settings.WheelRadius) / settings.WheelInertia * substep
+		local nextSpeed = angularSpeed + (driveTorque - longitudinal * settings.WheelRadius) / settings.WheelInertia * substep
+		local brakeTorque = applyBrake(nextSpeed, brake, settings.WheelInertia, substep, settings)
+		angularSpeed = nextSpeed + brakeTorque / settings.WheelInertia * substep
 		forwardSpeed += longitudinal / mass * substep
 		sidewaysSpeed += lateral / mass * substep
 
