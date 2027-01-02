@@ -95,7 +95,7 @@ local function removeVisual(wheel: InternalWheel)
 	wheel.VisualMainPart = nil
 end
 
-local function updateVisual(wheel: InternalWheel, chassis: BasePart, wheelSettings: Types.Settings, hitDistance: number, steerValue: number, deltaTime: number)
+local function updateVisual(wheel: InternalWheel, chassis: BasePart, wheelSettings: Types.Settings, hitDistance: number, steerValue: number, deltaTime: number, useAngularSpeed: boolean?)
 	local motor = wheel.VisualMotor
 	if not motor or not motor.Parent or not wheel.VisualClone or not wheel.VisualClone.Parent then return end
 	local radius = wheelSettings.WheelRadius
@@ -107,7 +107,7 @@ local function updateVisual(wheel: InternalWheel, chassis: BasePart, wheelSettin
 	local up = chassis.CFrame.UpVector
 	local forward = CFrame.fromAxisAngle(up, steerAngle):VectorToWorldSpace(chassis.CFrame.LookVector)
 	local groundSpeed = chassis:GetVelocityAtPosition(wheel.Attachment.WorldPosition):Dot(forward)
-	if wheelSettings.TireModel == "Slip" then
+	if wheelSettings.TireModel == "Slip" and useAngularSpeed then
 		wheel.VisualSpin += -wheel.AngularSpeed * deltaTime
 	else
 		wheel.VisualSpin += -groundSpeed / radius * deltaTime
@@ -292,9 +292,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 				local wheelSettings = getWheelSettings(settings, wheel.Override)
 				local steerValue = if wheel.Override.Steer ~= nil then wheel.Override.Steer else vehicle.Steer
 				local _, hitDistance = getVisualCastResult(wheel, chassis, wheelSettings, params, steerValue)
-				if wheelSettings.TireModel == "Simple" then
-			updateVisual(wheel, chassis, wheelSettings, hitDistance, steerValue, deltaTime)
-		end
+				updateVisual(wheel, chassis, wheelSettings, hitDistance, steerValue, deltaTime, false)
 			end
 		end
 		if not vehicle.ForcesCleared then
@@ -521,7 +519,7 @@ local function stepVehicle(vehicle: InternalVehicle, deltaTime: number)
 			SlipAngle = slipAngle,
 		}
 		if wheelSettings.TireModel == "Slip" then
-			updateVisual(wheel, chassis, wheelSettings, hitDistance, steerValue, deltaTime)
+			updateVisual(wheel, chassis, wheelSettings, hitDistance, steerValue, deltaTime, true)
 		end
 		wheel.Force.Force = if grounded then normal * (load + bumpForce) + tireForce else Vector3.zero
 
