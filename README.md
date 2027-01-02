@@ -131,29 +131,42 @@ Set `Brake = 1` and `Throttle = 0`. When a wheel is slow enough, the module hold
 
 It can still slide if the slope is very steep or the grip is low. A wheel with its own `Brake` or `Throttle` override uses that instead, so remove the override first.
 
-## Full example: a drivable car
+## Your scripts are in control
 
-This example uses one server vehicle and one client vehicle per car. Every client creates each car once. Only the current driver's client applies suspension forces while driving; the server applies them while the seat is empty.
+The module does not check network ownership or who is driving. Your scripts must decide which side controls each car.
 
-```
+- Only the chassis's network owner should use `IsActive = true`.
+- When the driver changes, change `SetNetworkOwner()` and `IsActive` together.
+- Use `IsActive = false` on clients that are not driving that car.
+- Wheel visuals are made on clients. Each client creates a vehicle when a car appears and calls `Suspension.Destroy()` when it leaves. Watching both existing children and `ChildAdded`/`ChildRemoved` also works with `StreamingEnabled`.
+- Wait for the wheel attachments and their server-created `SuspensionForce` objects before calling `Suspension.new()` on a client.
+- Call `Suspension.Init()` from a script that stays alive, such as one in `ServerScriptService` or `StarterPlayerScripts`. Do not put it in a script that is removed with a car.
+
+The example below uses one server script for every car and one client script for every car on that client.
+
+Example layout:
+
+```text
 ReplicatedStorage
   Suspension        (this module)
   CarConfig         (ModuleScript)
   WheelTemplates    (Folder; wheel parts or models)
 Workspace
-  Car               (Part, size 5, 1, 10, not anchored)
-    FL, FR, RL, RR  (Attachments at the bottom corners)
-    DriveSeat       (VehicleSeat, welded to Car with a WeldConstraint, Massless)
-    CarServer       (Script)
-StarterPlayer > StarterPlayerScripts
-  CarClient         (LocalScript)
+  Car               (BasePart, unanchored)
+    FL, FR, RL, RR  (Attachments)
+    DriveSeat       (VehicleSeat, welded to Car)
+ServerScriptService
+  CarServer         (Script)
+StarterPlayer
+  StarterPlayerScripts
+    CarClient       (LocalScript)
 ```
 
-`FL` and `FR` go at the front, which is the negative Z side. Wheel templates must be Archivable. A template can be a BasePart or a Model with a PrimaryPart.
+The car must be an unanchored assembly so Roblox can give it to a player. The front wheels are on the negative Z side.
 
 ### CarConfig
 
-Both scripts use this module. Set the visual wheel models in `WheelOverrides`; the server ignores them, while each client clones them.
+Both scripts use this ModuleScript to get the wheel attachments and settings. The server ignores the wheel models; clients clone them for visuals.
 
 ```lua
 local Suspension = require(script.Parent:WaitForChild("Suspension"))
@@ -180,62 +193,96 @@ return function(car)
 end
 ```
 
-You can use `settings.Wheel` for one shared wheel model. A per-wheel `Wheel` override replaces it. Set `ShowWheel = false` globally or per wheel to remove its visual clone and return its Motor6D; setting it to `true` creates the visual again. This does not change suspension physics. `VisualWheelOffset` works the same way.
-
 ### CarServer
 
-Put this Script inside the car. It creates the RemoteEvent and server vehicle, validates steering from the current driver, and switches the server simulation on when the seat is empty.
+Put this single Script in `ServerScriptService`. It creates the server vehicle for every car, creates the steering event, and gives network ownership to the driver. When there is no driver, the server owns and simulates the car.
 
 ```lua
 local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
 local RS = game:GetService("ReplicatedStorage")
 local Suspension = require(RS:WaitForChild("Suspension"))
 local getConfig = require(RS:WaitForChild("CarConfig"))
 
-local car = script.Parent
-local seat = car:WaitForChild("DriveSeat")
-
-local steerEvent = Instance.new("RemoteEvent")
-steerEvent.Name = "SteerEvent"
-steerEvent.Parent = car
+local vehicles = {}
+local pending = {}
 
 Suspension.Init()
-local settings, wheels = getConfig(car)
-local vehicle = Suspension.new(settings, car, wheels)
 
-steerEvent.OnServerEvent:Connect(function(player, value)
-    local occupant = seat.Occupant
-    local driver = occupant and Players:GetPlayerFromCharacter(occupant.Parent)
+local function addCar(car)
+    if not car:IsA("BasePart") or car.Name ~= "Car" then return end
+    if vehicles[car] or pending[car] then return end
+    pending[car] = true
 
-    if player ~= driver then return end
-    if typeof(value) ~= "number" or value ~= value or value < -1 or value > 1 then return end
-    car:SetAttribute("Steer", value)
-end)
+    task.spawn(function()
+        local settings, wheels = getConfig(car)
+        if car.Parent ~= Workspace or vehicles[car] then
+            pending[car] = nil
+            return
+        end
 
-local function updateDriver()
-    local occupant = seat.Occupant
-    local driver = occupant and Players:GetPlayerFromCharacter(occupant.Parent)
+        local steerEvent = Instance.new("RemoteEvent")
+        steerEvent.Name = "SteerEvent"
+        steerEvent.Parent = car
 
-    car:SetAttribute("DriverUserId", if driver then driver.UserId else 0)
-    car:SetAttribute("Steer", 0)
-    Suspension.UpdateData({
-        ID = vehicle.ID,
-        IsActive = driver == nil,
-        Throttle = 0,
-        Steer = 0,
-        Brake = if driver then 0 else 1,
-    })
-    car:SetNetworkOwner(driver)
+        local vehicle = Suspension.new(settings, car, wheels)
+        vehicles[car] = { Vehicle = vehicle, Seat = car:WaitForChild("DriveSeat") }
+        pending[car] = nil
+
+        steerEvent.OnServerEvent:Connect(function(player, value)
+            local seat = vehicles[car] and vehicles[car].Seat
+            local occupant = seat and seat.Occupant
+            local driver = occupant and Players:GetPlayerFromCharacter(occupant.Parent)
+            if player ~= driver then return end
+            if typeof(value) ~= "number" or value ~= value or value < -1 or value > 1 then return end
+            car:SetAttribute("Steer", value)
+        end)
+
+        local function updateDriver()
+            local occupant = vehicles[car] and vehicles[car].Seat.Occupant
+            local driver = occupant and Players:GetPlayerFromCharacter(occupant.Parent)
+
+            car:SetAttribute("DriverUserId", if driver then driver.UserId else 0)
+            car:SetAttribute("Steer", 0)
+
+            -- Change network ownership and server simulation state together.
+            car:SetNetworkOwner(driver)
+            Suspension.UpdateData({
+                ID = vehicle.ID,
+                IsActive = driver == nil,
+                Throttle = 0,
+                Steer = 0,
+                Brake = if driver then 0 else 1,
+            })
+        end
+
+        vehicles[car].OccupantConnection =
+            vehicles[car].Seat:GetPropertyChangedSignal("Occupant"):Connect(updateDriver)
+        updateDriver()
+    end)
 end
 
-seat:GetPropertyChangedSignal("Occupant"):Connect(updateDriver)
-updateDriver()
-car.Destroying:Connect(function() Suspension.Destroy(vehicle) end)
+local function removeCar(car)
+    pending[car] = nil
+    local record = vehicles[car]
+    if not record then return end
+    if record.OccupantConnection then
+        record.OccupantConnection:Disconnect()
+    end
+    Suspension.Destroy(record.Vehicle)
+    vehicles[car] = nil
+end
+
+Workspace.ChildAdded:Connect(addCar)
+Workspace.ChildRemoved:Connect(removeCar)
+for _, car in Workspace:GetChildren() do
+    addCar(car)
+end
 ```
 
 ### CarClient
 
-Put this LocalScript under StarterPlayerScripts. It creates every car once, including cars added later. It switches `IsActive` when the local player becomes or stops being the driver. The driver uses `seat.SteerFloat` directly; other clients use the server-validated `Steer` attribute.
+Put this LocalScript in `StarterPlayerScripts`. It creates a local vehicle for every car that appears, including cars that stream in later. It waits for the server-created `SuspensionForce` objects before calling `new()`.
 
 ```lua
 local Players = game:GetService("Players")
@@ -248,54 +295,71 @@ local getConfig = require(RS:WaitForChild("CarConfig"))
 
 local vehicles = {}
 local pending = {}
+
 Suspension.Init()
 
 local function addCar(car)
-    if not car:IsA("BasePart") or car.Name ~= "Car" or vehicles[car] or pending[car] then return end
+    if not car:IsA("BasePart") or car.Name ~= "Car" then return end
+    if vehicles[car] or pending[car] then return end
     pending[car] = true
+
     task.spawn(function()
         local settings, wheels = getConfig(car)
-        while car.Parent do
-            local ready = true
-            for _, wheel in wheels do
-                if not wheel:FindFirstChild("SuspensionForce") then ready = false break end
+        for _, wheel in wheels do
+            local force = wheel:WaitForChild("SuspensionForce")
+            if not force:IsA("VectorForce") then
+                pending[car] = nil
+                return
             end
-            if ready then break end
-            task.wait()
         end
-        if not car.Parent or vehicles[car] then pending[car] = nil return end
-        local steerEvent = car:WaitForChild("SteerEvent", 10)
-        if not steerEvent or not steerEvent:IsA("RemoteEvent") then pending[car] = nil return end
-        vehicles[car] = { Vehicle = Suspension.new(settings, car, wheels), Seat = nil, SteerConnection = nil, SteerEvent = steerEvent }
+
+        local steerEvent = car:WaitForChild("SteerEvent")
+        if car.Parent ~= Workspace or vehicles[car] then
+            pending[car] = nil
+            return
+        end
+
+        vehicles[car] = {
+            Vehicle = Suspension.new(settings, car, wheels),
+            Seat = nil,
+            SteerConnection = nil,
+            SteerEvent = steerEvent,
+        }
         pending[car] = nil
     end)
 end
 
-for _, car in Workspace:GetChildren() do addCar(car) end
-Workspace.ChildAdded:Connect(addCar)
+local function removeCar(car)
+    pending[car] = nil
+    local record = vehicles[car]
+    if not record then return end
+    if record.SteerConnection then
+        record.SteerConnection:Disconnect()
+    end
+    Suspension.Destroy(record.Vehicle)
+    vehicles[car] = nil
+end
 
-local function stopSteer(record)
-    if record.SteerConnection then record.SteerConnection:Disconnect(); record.SteerConnection = nil end
-    record.Seat = nil
+Workspace.ChildAdded:Connect(addCar)
+Workspace.ChildRemoved:Connect(removeCar)
+for _, car in Workspace:GetChildren() do
+    addCar(car)
 end
 
 RunService.PreSimulation:Connect(function()
     for car, record in vehicles do
-        if not car.Parent then
-            stopSteer(record)
-            Suspension.Destroy(record.Vehicle)
-            vehicles[car] = nil
-            continue
-        end
-
-        local isDriver = car:GetAttribute("DriverUserId") == player.UserId
+        local driverUserId = car:GetAttribute("DriverUserId") or 0
+        local isDriver = driverUserId == player.UserId
         local foundSeat = if isDriver then car:FindFirstChild("DriveSeat") else nil
         local seat = if foundSeat and foundSeat:IsA("VehicleSeat") then foundSeat else nil
-        local isDriving = isDriver and seat ~= nil
+
         if seat ~= record.Seat then
-            stopSteer(record)
+            if record.SteerConnection then
+                record.SteerConnection:Disconnect()
+                record.SteerConnection = nil
+            end
+            record.Seat = seat
             if seat then
-                record.Seat = seat
                 record.SteerConnection = seat:GetPropertyChangedSignal("SteerFloat"):Connect(function()
                     record.SteerEvent:FireServer(seat.SteerFloat)
                 end)
@@ -303,59 +367,30 @@ RunService.PreSimulation:Connect(function()
             end
         end
 
-        local throttle = if isDriving and seat then seat.ThrottleFloat else 0
-        local brake = 0
+        local throttle = if seat then seat.ThrottleFloat else 0
         local steer = car:GetAttribute("Steer") or 0
-        if isDriving and seat then
-            local speed = car.AssemblyLinearVelocity:Dot(car.CFrame.LookVector)
-            if throttle * speed < 0 and math.abs(speed) > 2 then
-                throttle = 0
-                brake = 1
-            elseif throttle == 0 then
-                brake = if math.abs(speed) < 8 then 1 else 0.35
-            end
+        if seat then
             steer = seat.SteerFloat
         end
 
         Suspension.UpdateData({
             ID = record.Vehicle.ID,
-            IsActive = isDriving,
+            IsActive = isDriver and seat ~= nil,
             Throttle = throttle,
             Steer = steer,
-            Brake = brake,
+            Brake = 0,
         })
     end
 end)
 
 script.Destroying:Connect(function()
-    for car, record in vehicles do
-        stopSteer(record)
-        Suspension.Destroy(record.Vehicle)
-        vehicles[car] = nil
+    for car in vehicles do
+        removeCar(car)
     end
 end)
 ```
 
-The server creates `SteerEvent` before clients use it. It accepts steering only from the current driver and rejects non-numbers, NaN and values outside -1 to 1. When the seat becomes empty, the server resets `Steer` to 0.
-
-On clients, each wheel model is cloned. The original is never changed. The clone's parts become unanchored, massless and non-collidable, non-queryable and non-touchable. Old joints are removed, the other parts are welded to the main part, and a Motor6D joins the main part to the chassis. Models need a PrimaryPart. The module does not resize parts. Keep each wheel model’s local X axis along its axle because the module spins the wheel around X.
-
-To change a wheel model or visibility while the vehicle is running, update its `Wheel` or `ShowWheel` override. The old clone and Motor6D are removed and replaced only when the model reference changes:
-
-```lua
-Suspension.UpdateData({
-    ID = vehicle.ID,
-    WheelOverrides = { FL = { Wheel = wheelTemplates.NewWheelFL } },
-})
-
--- Remove the override and use settings.Wheel again:
-Suspension.UpdateData({
-    ID = vehicle.ID,
-    ClearOverrides = { FL = { "Wheel" } },
-})
-```
-
-Wheel visuals keep animating while `IsActive = false`; that client performs casts for visuals but applies no suspension forces. `Steer` can still be updated with `UpdateData` while inactive.
+The server checks that steering comes from the current driver and that the value is between -1 and 1. When the driver leaves, the server takes network ownership and turns its simulation on. Each client turns its simulation on only for the car it is driving. Other clients still update wheel visuals, but do not apply suspension forces.
 
 ## Settings
 
